@@ -1262,9 +1262,11 @@ function getMegaForms(baseName) {
         localStorage.setItem(storageKey('party-lab-party-name'), currentPartyName);
         localStorage.setItem(storageKey('party-lab-memo'), memo);
       } catch(e) { console.error('save failed:', e); }
+      let account;
+      try { account = JSON.parse(localStorage.getItem('party-accounts') || '{}')[authUserId]; } catch(e) {}
       await fetchFromApi(userApiUrl(), {
         method: 'POST',
-        body: JSON.stringify({ party, savedParties, battleLogs, partyName: currentPartyName, memo })
+        body: JSON.stringify({ party, savedParties, battleLogs, partyName: currentPartyName, memo, account })
       });
     }
     async function loadAllFromServer() {
@@ -1524,6 +1526,11 @@ function getMegaForms(baseName) {
     const storedUser = localStorage.getItem('party-current-user');
     if (storedUser) {
       authUserId = storedUser;
+      // セッション復元時もサーバへアカウントを再登録し、他端末でログインできる状態を保つ
+      try {
+        const storedAccount = JSON.parse(localStorage.getItem('party-accounts') || '{}')[storedUser];
+        if (storedAccount) fetchFromApi(userApiUrlForLogin(storedUser), { method: 'POST', body: JSON.stringify({ account: storedAccount }) });
+      } catch(e) {}
       if ($('userStatus')) { $('userStatus').textContent = 'ユーザー名：' + storedUser; $('userStatus').style.color = 'var(--coral)'; }
       if ($('logoutUser')) $('logoutUser').style.display = 'inline-block';
       enterApp('party');
