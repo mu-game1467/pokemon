@@ -442,13 +442,13 @@ describe('normalizeMember / normalizeImportedParties', () => {
     expect(ctx.normalizeMember(null)).toBeNull();
   });
 
-  test('normalizeImportedPartiesは6体上限・60件上限・不正形式除外', () => {
-    const many = Array.from({ length: 65 }, (_, i) => ({
+  test('normalizeImportedPartiesは6体上限・120件上限・不正形式除外', () => {
+    const many = Array.from({ length: 125 }, (_, i) => ({
       name: 'PT' + i,
       party: Array.from({ length: 8 }, (_, j) => ({ name: 'x' + j })),
     }));
     const result = ctx.normalizeImportedParties(many);
-    expect(result).toHaveLength(60);
+    expect(result).toHaveLength(120);
     result.forEach(entry => expect(entry.party).toHaveLength(6));
   });
 

@@ -713,7 +713,7 @@ function getMegaForms(baseName) {
     let editingEntryId = null;
     let deletedParties = [];
     function mergeDeletedParties(localList, apiList) { const map = new Map(); for (const d of [...(localList || []), ...(apiList || [])]) { if (!d || !d.id) continue; const prev = map.get(String(d.id)); if (!prev || String(d.deletedAt || '') > String(prev.deletedAt || '')) map.set(String(d.id), { id: String(d.id), deletedAt: d.deletedAt || '' }); } return [...map.values()].sort((a, b) => String(b.deletedAt).localeCompare(String(a.deletedAt))).slice(0, 200); }
-    function mergeSavedParties(localList, apiList, deletedList) { const deleted = new Set((deletedList || []).map(d => String(d && d.id))); const map = new Map(); const keyOf = e => String((e && (e.savedAt || e.name)) || ''); const stampOf = e => String((e && (e.updatedAt || e.savedAt)) || ''); for (const entry of localList || []) { if (entry && keyOf(entry)) map.set(keyOf(entry), entry); } for (const entry of apiList || []) { if (!entry || !keyOf(entry)) continue; const prev = map.get(keyOf(entry)); if (!prev || stampOf(entry) >= stampOf(prev)) map.set(keyOf(entry), entry); } return [...map.values()].filter(entry => !deleted.has(String(entry.savedAt || ''))).sort((a, b) => String(b.savedAt || '').localeCompare(String(a.savedAt || ''))).slice(0, 60); }
+    function mergeSavedParties(localList, apiList, deletedList) { const deleted = new Set((deletedList || []).map(d => String(d && d.id))); const map = new Map(); const keyOf = e => String((e && (e.savedAt || e.name)) || ''); const stampOf = e => String((e && (e.updatedAt || e.savedAt)) || ''); for (const entry of localList || []) { if (entry && keyOf(entry)) map.set(keyOf(entry), entry); } for (const entry of apiList || []) { if (!entry || !keyOf(entry)) continue; const prev = map.get(keyOf(entry)); if (!prev || stampOf(entry) >= stampOf(prev)) map.set(keyOf(entry), entry); } return [...map.values()].filter(entry => !deleted.has(String(entry.savedAt || ''))).sort((a, b) => String(b.savedAt || '').localeCompare(String(a.savedAt || ''))).slice(0, 120); }
     let currentFormat = localStorage.getItem('party-lab-format') === 'ダブル' ? 'ダブル' : 'シングル';
     function partyFormatOf(entry) { if (entry?.format === 'シングル' || entry?.format === 'ダブル') return entry.format; const name = String(entry?.name || ''); if (name.includes('ダブル')) return 'ダブル'; if (name.includes('シングル')) return 'シングル'; return ''; }
     function updateFormatButtons() { $('formatSingle')?.classList.toggle('active', currentFormat === 'シングル'); $('formatDouble')?.classList.toggle('active', currentFormat === 'ダブル'); }
@@ -979,7 +979,7 @@ function getMegaForms(baseName) {
     });
     $('editor').addEventListener('change', e => { if(e.target.matches('[data-move]')) { const index=Number(e.target.dataset.move); document.querySelector(`[data-move-info="${index}"]`).innerHTML=moveInfoHtml(e.target.value); } });
     function downloadJson(filename, value) { const blob=new Blob([JSON.stringify(value,null,2)],{type:'application/json'}); const link=document.createElement('a'); link.href=URL.createObjectURL(blob); link.download=filename; link.click(); URL.revokeObjectURL(link.href); }
-    function normalizeImportedParties(value) { const entries=Array.isArray(value)?value:value?.parties; if(!Array.isArray(entries)) throw new Error('パーティデータの形式が違います'); return entries.filter(entry=>entry&&Array.isArray(entry.party)).map(entry=>({name:String(entry.name||'無題のパーティ'),party:entry.party.filter(Boolean).slice(0,6).map(normalizeMember),memo:entry.memo||'',format:partyFormatOf(entry)||undefined,savedAt:entry.savedAt||new Date().toISOString()})).slice(0,60); }
+    function normalizeImportedParties(value) { const entries=Array.isArray(value)?value:value?.parties; if(!Array.isArray(entries)) throw new Error('パーティデータの形式が違います'); return entries.filter(entry=>entry&&Array.isArray(entry.party)).map(entry=>({name:String(entry.name||'無題のパーティ'),party:entry.party.filter(Boolean).slice(0,6).map(normalizeMember),memo:entry.memo||'',format:partyFormatOf(entry)||undefined,savedAt:entry.savedAt||new Date().toISOString()})).slice(0,120); }
     
     $('editNature').addEventListener('change', updateActualStatsPreview);
     document.querySelectorAll('input[data-ev]').forEach(function(input) {
@@ -1080,11 +1080,11 @@ function getMegaForms(baseName) {
         if (existingIndex >= 0) {
           savedParties[existingIndex] = { name, party: JSON.parse(JSON.stringify(party)), memo, format: currentFormat, savedAt: editingEntryId, updatedAt: new Date().toISOString() };
         } else {
-          const nowIso = new Date().toISOString(); savedParties = [{ name, party: JSON.parse(JSON.stringify(party)), memo, format: currentFormat, savedAt: nowIso, updatedAt: nowIso }, ...savedParties.filter(x => x.savedAt !== editingEntryId)].slice(0, 60);
+          const nowIso = new Date().toISOString(); savedParties = [{ name, party: JSON.parse(JSON.stringify(party)), memo, format: currentFormat, savedAt: nowIso, updatedAt: nowIso }, ...savedParties.filter(x => x.savedAt !== editingEntryId)].slice(0, 120);
         }
       } else {
         const nowIso = new Date().toISOString(); const entry = { name, party: JSON.parse(JSON.stringify(party)), memo, format: currentFormat, savedAt: nowIso, updatedAt: nowIso };
-        savedParties = [entry, ...savedParties.filter(x => x.savedAt !== entry.savedAt)].slice(0, 60);
+        savedParties = [entry, ...savedParties.filter(x => x.savedAt !== entry.savedAt)].slice(0, 120);
       }
       editingEntryId = null;
       const savedEntry = savedParties.find(x => x.name === name);
