@@ -75,7 +75,14 @@ To regenerate:
 ### Login and Data Persistence
 - The static server runs on port **3001** by default (set in `static-server.js`)
 - API endpoints: `GET/POST /api/user/:userId` for user data persistence
-- User data is stored in `os.homedir()/.pokemon-champions-data/users/` (local) or `os.tmpdir()/.pokemon-champions-data/users/` (Vercel)
+- User data storage (`api/user/[userId].js`): Upstash Redis (persistent) when
+  `KV_REST_API_URL`/`KV_REST_API_TOKEN` (or `UPSTASH_REDIS_REST_URL`/`UPSTASH_REDIS_REST_TOKEN`)
+  env vars are set via the Vercel Marketplace Upstash integration; otherwise it falls back to
+  `os.tmpdir()/pokemon-champions-users/` which is per-instance and ephemeral on Vercel.
+  GET/POST responses include `storage: 'redis' | 'tmp'` so the active backend can be verified.
+  On first Redis read, any tmp data on that instance is migrated into Redis.
+- `loadAllFromServer()` merges local and server `savedParties`/`battleLogs` (by `savedAt`/`id`)
+  instead of overwriting, and saves the merged result back when it adds entries
 - The `account` field contains the user's credentials hash
 - Frontend helpers: `safeUserId()`, `userApiUrl()`, `fetchFromApi()`, `saveAllToServer()`, `loadAllFromServer()`
 - Login status uses `#loginScreen` (not `#loginModalOverlay`) and `#logoutUser` button

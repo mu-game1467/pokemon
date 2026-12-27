@@ -2,15 +2,17 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 
-const DATA_DIR = path.join(os.tmpdir(), 'pokemon-champions-users');
+// Persistent storage: Upstash Redis via Vercel Marketplace integration.
+// The integration sets KV_REST_API_URL / KV_REST_API_TOKEN on the project
+// (UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN are also accepted).
+// Without those env vars the handler falls back to the ephemeral tmp dir,
+// which is per-instance on Vercel and loses data — that fallback exists only
+// so the app keeps working before the integration is connected.
+const REDIS_URL = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL || '';
+const REDIS_TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN || '';
+const USE_REDIS = Boolean(REDIS_URL && REDIS_TOKEN);
 
-if (!fs.existsSync(DATA_DIR)) {
-  try {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-  } catch(e) {
-    console.error('Failed to create data dir:', e);
-  }
-}
+const DATA_DIR = path.join(os.tmpdir(), 'pokemon-champions-users');
 
 function safeUserId(id) {
   return id.replace(/[^a-zA-Z0-9_-]/g, '').substring(0, 32);
@@ -18,6 +20,89 @@ function safeUserId(id) {
 
 function getUserFilePath(userId) {
   return path.join(DATA_DIR, safeUserId(userId) + '.json');
+}
+
+function emptyData() {
+  return { party: [], savedParties: [], battleLogs: [], memo: '', partyName: '', account: null };
+}
+
+async function redisCommand(args) {
+  const res = await fetch(REDIS_URL, {
+    method: 'POST',
+    headers: {
+      Authorization: 'Bearer ' + REDIS_TOKEN,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(args),
+  });
+  if (!res.ok) throw new Error('Redis request failed: ' + res.status);
+  const json = await res.json();
+  return json.result;
+}
+
+function readTmp(userId) {
+  try {
+    const filePath = getUserFilePath(userId);
+    if (!fs.existsSync(filePath)) return null;
+    return JSON.parse(fs.readFileSync(filePath, 'utf8'));
+  } catch (e) {
+    return null;
+  }
+}
+
+function writeTmp(userId, data) {
+  try {
+    if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+    fs.writeFileSync(getUserFilePath(userId), JSON.stringify(data, null, 2), 'utf8');
+    return true;
+  } catch (e) {
+    console.error('tmp write failed:', e);
+    return false;
+  }
+}
+
+// Returns { data, storage } where storage is 'redis' or 'tmp'.
+async function readUser(userId) {
+  if (USE_REDIS) {
+    try {
+      const raw = await redisCommand(['GET', 'user:' + userId]);
+      if (raw) return { data: JSON.parse(raw), storage: 'redis' };
+      // Nothing in Redis yet: migrate whatever this instance still has in tmp.
+      const tmp = readTmp(userId);
+      if (tmp) {
+        await redisCommand(['SET', 'user:' + userId, JSON.stringify(tmp)]);
+        return { data: tmp, storage: 'redis' };
+      }
+      return { data: emptyData(), storage: 'redis' };
+    } catch (e) {
+      console.error('Redis read failed, falling back to tmp:', e);
+    }
+  }
+  return { data: readTmp(userId) || emptyData(), storage: 'tmp' };
+}
+
+async function writeUser(userId, data) {
+  if (USE_REDIS) {
+    try {
+      await redisCommand(['SET', 'user:' + userId, JSON.stringify(data)]);
+      writeTmp(userId, data); // best-effort cache
+      return 'redis';
+    } catch (e) {
+      console.error('Redis write failed, falling back to tmp:', e);
+    }
+  }
+  if (!writeTmp(userId, data)) throw new Error('Failed to save user data');
+  return 'tmp';
+}
+
+function sendJson(res, status, obj) {
+  if (res.status) res.status(status);
+  else res.statusCode = status;
+  if (res.json) res.json(obj);
+  else {
+    res.setHeader('Content-Type', 'application/json');
+    res.end(JSON.stringify(obj));
+  }
 }
 
 module.exports = async function handler(req, res) {
@@ -34,74 +119,36 @@ module.exports = async function handler(req, res) {
     return;
   }
   try {
-  const userId = safeUserId((req.query?.userId || req.params?.userId || '') + '');
-
-  if (!userId) {
-    if (res.status) res.status(400);
-    else res.statusCode = 400;
-    if (res.json) res.json({ error: 'Invalid user ID' });
-    else { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify({ error: 'Invalid user ID' })); }
-    return;
-  }
-
-  const filePath = getUserFilePath(userId);
-
-  if (!fs.existsSync(DATA_DIR)) {
-    try { fs.mkdirSync(DATA_DIR, { recursive: true }); } catch(e) {}
-  }
-
-  if (req.method === 'GET') {
-    if (!fs.existsSync(filePath)) {
-      if (res.status) res.status(200);
-      const data = { party: [], savedParties: [], battleLogs: [], memo: '', partyName: '' };
-      if (res.json) res.json(data);
-      else { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(data)); }
+    const userId = safeUserId((req.query?.userId || req.params?.userId || '') + '');
+    if (!userId) {
+      sendJson(res, 400, { error: 'Invalid user ID' });
       return;
     }
-    try {
-      const existing = JSON.parse(fs.readFileSync(filePath, 'utf8'));
-      if (res.status) res.status(200);
-      if (res.json) res.json(existing);
-      else { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(existing)); }
-    } catch (e) {
-      if (res.status) res.status(500);
-      if (res.json) res.json({ error: 'Failed to read user data' });
-      else { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify({ error: 'Failed to read user data' })); }
+
+    if (req.method === 'GET') {
+      const { data, storage } = await readUser(userId);
+      sendJson(res, 200, { ...emptyData(), ...data, storage });
+    } else if (req.method === 'POST') {
+      const { data: existing } = await readUser(userId);
+      const body = req.body || {};
+      const data = {
+        party: body.party !== undefined ? body.party : (existing.party || []),
+        savedParties: body.savedParties !== undefined ? body.savedParties : (existing.savedParties || []),
+        battleLogs: body.battleLogs !== undefined ? body.battleLogs : (existing.battleLogs || []),
+        memo: body.memo !== undefined ? body.memo : (existing.memo || ''),
+        partyName: body.partyName !== undefined ? body.partyName : (existing.partyName || ''),
+        account: body.account !== undefined ? body.account : (existing.account || null),
+        updatedAt: new Date().toISOString(),
+      };
+      const storage = await writeUser(userId, data);
+      sendJson(res, 200, { success: true, storage });
+    } else {
+      sendJson(res, 405, { error: 'Method not allowed' });
     }
-  } else if (req.method === 'POST') {
-    let existing = {};
-    try { existing = fs.existsSync(filePath) ? JSON.parse(fs.readFileSync(filePath, 'utf8')) : {}; } catch(e) {}
-    const body = req.body || {};
-    const data = {
-      party: body.party !== undefined ? body.party : (existing.party || []),
-      savedParties: body.savedParties !== undefined ? body.savedParties : (existing.savedParties || []),
-      battleLogs: body.battleLogs !== undefined ? body.battleLogs : (existing.battleLogs || []),
-      memo: body.memo !== undefined ? body.memo : (existing.memo || ''),
-      partyName: body.partyName !== undefined ? body.partyName : (existing.partyName || ''),
-      account: body.account !== undefined ? body.account : (existing.account || null),
-      updatedAt: new Date().toISOString()
-    };
-    try {
-      fs.writeFileSync(filePath, JSON.stringify(data, null, 2), 'utf8');
-      if (res.status) res.status(200);
-      if (res.json) res.json({ success: true });
-      else { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify({ success: true })); }
-    } catch (e) {
-      if (res.status) res.status(500);
-      if (res.json) res.json({ error: 'Failed to save user data' });
-      else { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify({ error: 'Failed to save user data' })); }
-    }
-  } else {
-    if (res.status) res.status(405);
-    if (res.json) res.json({ error: 'Method not allowed' });
-    else { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify({ error: 'Method not allowed' })); }
-  }
-  } catch(e) {
+  } catch (e) {
     console.error('Handler error:', e);
     try {
-      if (res.status) res.status(500);
-      if (res.json) res.json({ error: 'Server error' });
-      else { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify({ error: 'Server error' })); }
-    } catch(e2) {}
+      sendJson(res, 500, { error: 'Server error' });
+    } catch (e2) {}
   }
 };

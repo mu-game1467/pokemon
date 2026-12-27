@@ -1304,14 +1304,30 @@ function getMegaForms(baseName) {
               });
             } catch(e2) { console.error('restore failed:', e2); }
           } else {
-          party = (apiData.party || []).map(normalizeMember);
-          savedParties = apiData.savedParties || [];
-          battleLogs.splice(0, battleLogs.length, ...(apiData.battleLogs || []));
-          currentPartyName = apiData.partyName || '';
+          // ローカルとサーバーの保存パーティ/対戦ログをマージする（上書きで消えないように）
+          const mergeByKey = (localList, apiList, keyOf) => {
+            const map = new Map();
+            for (const entry of [...(localList || []), ...(apiList || [])]) {
+              if (!entry) continue;
+              const key = keyOf(entry);
+              const prev = map.get(key);
+              if (!prev || String(entry.savedAt || '') >= String(prev.savedAt || '')) map.set(key, entry);
+            }
+            return [...map.values()].sort((a, b) => String(b.savedAt || '').localeCompare(String(a.savedAt || '')));
+          };
+          const mergedSaved = mergeByKey(localData?.savedParties, apiData.savedParties, e => e.savedAt || e.name).slice(0, 30);
+          const mergedLogs = mergeByKey(localData?.battleLogs, apiData.battleLogs, e => e.id || (String(e.savedAt || '') + '|' + String(e.partyName || '')));
+          party = ((apiData.party || []).length ? apiData.party : (localData?.party || [])).map(normalizeMember);
+          savedParties = mergedSaved;
+          battleLogs.splice(0, battleLogs.length, ...mergedLogs);
+          currentPartyName = apiData.partyName || localData?.partyName || '';
           if ($('partyName')) $('partyName').value = currentPartyName;
-          const memo = apiData.memo || '';
+          const memo = apiData.memo || localData?.memo || '';
           if ($('partyMemo')) $('partyMemo').value = memo;
           fromApi = true;
+          if (mergedSaved.length !== (apiData.savedParties || []).length || mergedLogs.length !== (apiData.battleLogs || []).length) {
+            saveAllToServer();
+          }
           }
         }
       } catch(e) { console.error('API load error:', e); }
