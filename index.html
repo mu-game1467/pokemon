@@ -702,6 +702,9 @@ function getMegaForms(baseName) {
     let currentPartyName = '';
     let editingIndex = -1;
     let editingEntryId = null;
+    let deletedParties = [];
+    function mergeDeletedParties(localList, apiList) { const map = new Map(); for (const d of [...(localList || []), ...(apiList || [])]) { if (!d || !d.id) continue; const prev = map.get(String(d.id)); if (!prev || String(d.deletedAt || '') > String(prev.deletedAt || '')) map.set(String(d.id), { id: String(d.id), deletedAt: d.deletedAt || '' }); } return [...map.values()].sort((a, b) => String(b.deletedAt).localeCompare(String(a.deletedAt))).slice(0, 200); }
+    function mergeSavedParties(localList, apiList, deletedList) { const deleted = new Set((deletedList || []).map(d => String(d && d.id))); const map = new Map(); const keyOf = e => String((e && (e.savedAt || e.name)) || ''); const stampOf = e => String((e && (e.updatedAt || e.savedAt)) || ''); for (const entry of localList || []) { if (entry && keyOf(entry)) map.set(keyOf(entry), entry); } for (const entry of apiList || []) { if (!entry || !keyOf(entry)) continue; const prev = map.get(keyOf(entry)); if (!prev || stampOf(entry) >= stampOf(prev)) map.set(keyOf(entry), entry); } return [...map.values()].filter(entry => !deleted.has(String(entry.savedAt || ''))).sort((a, b) => String(b.savedAt || '').localeCompare(String(a.savedAt || ''))).slice(0, 60); }
     let currentFormat = localStorage.getItem('party-lab-format') === 'ダブル' ? 'ダブル' : 'シングル';
     function partyFormatOf(entry) { if (entry?.format === 'シングル' || entry?.format === 'ダブル') return entry.format; const name = String(entry?.name || ''); if (name.includes('ダブル')) return 'ダブル'; if (name.includes('シングル')) return 'シングル'; return ''; }
     function updateFormatButtons() { $('formatSingle')?.classList.toggle('active', currentFormat === 'シングル'); $('formatDouble')?.classList.toggle('active', currentFormat === 'ダブル'); }
@@ -1040,9 +1043,10 @@ function getMegaForms(baseName) {
         
         updateCurrentPartyNameDisplay();
       }
-      savedParties.splice(index, 1);
+      const removed = savedParties.splice(index, 1)[0];
+      if (removed?.savedAt) deletedParties = mergeDeletedParties(deletedParties, [{ id: String(removed.savedAt), deletedAt: new Date().toISOString() }]);
       delete $('savedSelect').dataset.selectedId;
-      saveAllToServer();
+      saveAllToServer({ saved: true });
       renderSaved();
       updateBattleLogButtonState();
       render();
@@ -1062,22 +1066,21 @@ function getMegaForms(baseName) {
       if (editingEntryId) {
         const existingIndex = savedParties.findIndex(x => x.savedAt === editingEntryId);
         if (existingIndex >= 0) {
-          savedParties[existingIndex] = { name, party: JSON.parse(JSON.stringify(party)), memo, format: currentFormat, savedAt: editingEntryId };
+          savedParties[existingIndex] = { name, party: JSON.parse(JSON.stringify(party)), memo, format: currentFormat, savedAt: editingEntryId, updatedAt: new Date().toISOString() };
         } else {
-          savedParties = [{ name, party: JSON.parse(JSON.stringify(party)), memo, format: currentFormat, savedAt: new Date().toISOString() }, ...savedParties.filter(x => x.savedAt !== editingEntryId)].slice(0, 60);
+          const nowIso = new Date().toISOString(); savedParties = [{ name, party: JSON.parse(JSON.stringify(party)), memo, format: currentFormat, savedAt: nowIso, updatedAt: nowIso }, ...savedParties.filter(x => x.savedAt !== editingEntryId)].slice(0, 60);
         }
       } else {
-        const entry = { name, party: JSON.parse(JSON.stringify(party)), memo, format: currentFormat, savedAt: new Date().toISOString() };
+        const nowIso = new Date().toISOString(); const entry = { name, party: JSON.parse(JSON.stringify(party)), memo, format: currentFormat, savedAt: nowIso, updatedAt: nowIso };
         savedParties = [entry, ...savedParties.filter(x => x.savedAt !== entry.savedAt)].slice(0, 60);
       }
       editingEntryId = null;
       const savedEntry = savedParties.find(x => x.name === name);
       if (savedEntry) $('savedSelect').dataset.selectedId = String(savedEntry.savedAt || '');
-      saveAllToServer();
+      saveAllToServer({ saved: true });
       renderSaved();
       updateBattleLogButtonState();
       updateCurrentPartyNameDisplay();
-      saveAllToServer();
     });
     if ($('loginSubmit')) $('loginSubmit').addEventListener('click', loginUser);
     if ($('loginUsername')) $('loginUsername').addEventListener('keydown', e => { if (e.key === 'Enter') loginUser(); });
@@ -1100,8 +1103,8 @@ function getMegaForms(baseName) {
       reader.onload = () => {
         try {
           const imported = normalizeImportedParties(JSON.parse(reader.result));
-          savedParties = [...imported, ...savedParties.filter(current => !imported.some(entry => entry.name === current.name))].slice(0, 60);
-          saveAllToServer();
+          savedParties = mergeSavedParties(savedParties, imported, deletedParties);
+          saveAllToServer({ saved: true });
           renderSaved();
           updateBattleLogButtonState();
           alert(`${imported.length}件のパーティを読み込みました。`);
@@ -1265,22 +1268,25 @@ function getMegaForms(baseName) {
         if (el) { el.textContent = '表示エラー: ' + e.message; el.classList.remove('hidden'); }
       }
     }
-     async function saveAllToServer() {
+     // 通常操作では編集中パーティだけを送る。保存一覧・戦績は明示したときだけ送り、
+     // 古いタブの一覧でサーバー側を上書きしない。
+     async function saveAllToServer(options) {
       if (!authUserId) return;
       const memo = $('partyMemo')?.value || '';
       try {
         localStorage.setItem(storageKey('party-lab'), JSON.stringify(party));
         localStorage.setItem(storageKey('party-lab-saved'), JSON.stringify(savedParties));
+        localStorage.setItem(storageKey('party-lab-deleted'), JSON.stringify(deletedParties));
         localStorage.setItem(storageKey('party-lab-battle-logs'), JSON.stringify(battleLogs));
         localStorage.setItem(storageKey('party-lab-party-name'), currentPartyName);
         localStorage.setItem(storageKey('party-lab-memo'), memo);
       } catch(e) { console.error('save failed:', e); }
       let account;
       try { account = JSON.parse(localStorage.getItem('party-accounts') || '{}')[authUserId]; } catch(e) {}
-      await fetchFromApi(userApiUrl(), {
-        method: 'POST',
-        body: JSON.stringify({ party, savedParties, battleLogs, partyName: currentPartyName, memo, account })
-      });
+      const body = { party, partyName: currentPartyName, memo, account };
+      if (options?.saved) { body.savedParties = savedParties; body.deletedParties = deletedParties; }
+      if (options?.logs) { body.battleLogs = battleLogs; }
+      await fetchFromApi(userApiUrl(), { method: 'POST', body: JSON.stringify(body) });
     }
     async function loadAllFromServer() {
       if (!authUserId) return false;
@@ -1288,10 +1294,11 @@ function getMegaForms(baseName) {
         try {
           const localParty = JSON.parse(localStorage.getItem(storageKey('party-lab')) || '[]').map(normalizeMember);
           const localSaved = JSON.parse(localStorage.getItem(storageKey('party-lab-saved')) || '[]');
+          const localDeleted = JSON.parse(localStorage.getItem(storageKey('party-lab-deleted')) || '[]');
           const localLogs = JSON.parse(localStorage.getItem(storageKey('party-lab-battle-logs')) || '[]');
           const localName = localStorage.getItem(storageKey('party-lab-party-name')) || '';
           const localMemo = localStorage.getItem(storageKey('party-lab-memo')) || '';
-          return { party: localParty, savedParties: localSaved, battleLogs: localLogs, partyName: localName, memo: localMemo };
+          return { party: localParty, savedParties: localSaved, deletedParties: localDeleted, battleLogs: localLogs, partyName: localName, memo: localMemo };
         } catch(e) { console.error('load error:', e); return null; }
       };
       const localData = readLocal();
@@ -1304,7 +1311,8 @@ function getMegaForms(baseName) {
           if (emptyApi) {
             // Vercel等でサーバ側データが消えている場合はローカルを優先し、サーバへ戻す
             party = localData.party;
-            savedParties = localData.savedParties;
+            deletedParties = mergeDeletedParties(localData.deletedParties, apiData.deletedParties);
+            savedParties = mergeSavedParties(localData.savedParties, [], deletedParties);
             battleLogs.splice(0, battleLogs.length, ...(localData.battleLogs || []));
             currentPartyName = localData.partyName || '';
             if ($('partyName')) $('partyName').value = currentPartyName;
@@ -1313,7 +1321,7 @@ function getMegaForms(baseName) {
             try {
               fetchFromApi(userApiUrl(), {
                 method: 'POST',
-                body: JSON.stringify({ party, savedParties, battleLogs, partyName: currentPartyName, memo: localData.memo || '' })
+                body: JSON.stringify({ party, savedParties, deletedParties, battleLogs, partyName: currentPartyName, memo: localData.memo || '' })
               });
             } catch(e2) { console.error('restore failed:', e2); }
           } else {
@@ -1328,7 +1336,8 @@ function getMegaForms(baseName) {
             }
             return [...map.values()].sort((a, b) => String(b.savedAt || '').localeCompare(String(a.savedAt || '')));
           };
-          const mergedSaved = mergeByKey(localData?.savedParties, apiData.savedParties, e => e.name || e.savedAt).slice(0, 60);
+          deletedParties = mergeDeletedParties(localData?.deletedParties, apiData.deletedParties);
+          const mergedSaved = mergeSavedParties(localData?.savedParties, apiData.savedParties, deletedParties);
           const mergedLogs = mergeByKey(localData?.battleLogs, apiData.battleLogs, e => e.id || (String(e.savedAt || '') + '|' + String(e.partyName || '')));
           party = ((apiData.party || []).length ? apiData.party : (localData?.party || [])).map(normalizeMember);
           savedParties = mergedSaved;
@@ -1338,8 +1347,8 @@ function getMegaForms(baseName) {
           const memo = apiData.memo || localData?.memo || '';
           if ($('partyMemo')) $('partyMemo').value = memo;
           fromApi = true;
-          if (mergedSaved.length !== (apiData.savedParties || []).length || mergedLogs.length !== (apiData.battleLogs || []).length) {
-            saveAllToServer();
+          if (mergedSaved.length !== (apiData.savedParties || []).length || deletedParties.length !== (apiData.deletedParties || []).length || mergedLogs.length !== (apiData.battleLogs || []).length) {
+            saveAllToServer({ saved: true, logs: true });
           }
           }
         }
@@ -1348,7 +1357,8 @@ function getMegaForms(baseName) {
         if (!localData) return false;
         try {
           party = localData.party;
-          savedParties = localData.savedParties;
+          deletedParties = mergeDeletedParties(localData.deletedParties, []);
+          savedParties = mergeSavedParties(localData.savedParties, [], deletedParties);
           battleLogs.splice(0, battleLogs.length, ...(localData.battleLogs || []));
           currentPartyName = localData.partyName || '';
           if ($('partyName')) $('partyName').value = currentPartyName;
@@ -1516,7 +1526,7 @@ function getMegaForms(baseName) {
       const entry = Object.assign({ id: base ? base.id : (crypto.randomUUID ? crypto.randomUUID() : String(Date.now())) }, base || { partyName: currentPartyName || (savedParties[0] && savedParties[0].name) || '無題', savedAt: new Date().toISOString() }, { userPick3: userPicks, opponentParty6: opponentParty, opponentPick3: opponentPicks, result: result, note: note });
       if (!base) battleLogs.push(entry);
       saveBattleLogs();
-      saveAllToServer();
+      saveAllToServer({ logs: true });
       closeBattleLog();
       renderBattleLogPanel();
     }
@@ -1524,7 +1534,7 @@ function getMegaForms(baseName) {
       if (!confirm('この戦績を削除しますか？')) return;
       battleLogs.splice(battleLogs.findIndex(l => l.id === id), 1);
       saveBattleLogs();
-      saveAllToServer();
+      saveAllToServer({ logs: true });
       renderBattleLogPanel();
     }
     function resultLabel(v) { return v === 'win' ? '勝ち' : v === 'loss' ? '負け' : '引き分け'; }

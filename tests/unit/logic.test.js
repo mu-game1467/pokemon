@@ -146,7 +146,7 @@ function buildRuntimeScript() {
   const funcs = [
     'getBaseForm', 'getMegaForms', 'getRoleFromStats', 'baseStatTotal',
     'getNatureColor', 'calculateActualStats', 'calculateTypeEffectiveness', 'calculateMoveDamage',
-    'normalizeMember', 'normalizeImportedParties', 'partyFormatOf',
+    'normalizeMember', 'normalizeImportedParties', 'partyFormatOf', 'mergeSavedParties', 'mergeDeletedParties',
     'safeUserId', 'userApiUrl', 'userApiUrlForLogin', 'storageKey', 'hashPassword',
     'learnableMoves', 'moveStatText',
     'generateResponse', 'analyzePartyWeakness', 'showActualStats',
@@ -165,7 +165,7 @@ function buildRuntimeScript() {
       toHiragana, toHiraganaFromRomaji,
       getBaseForm, getMegaForms, getRoleFromStats, baseStatTotal,
       getNatureColor, calculateActualStats, calculateTypeEffectiveness, calculateMoveDamage,
-      normalizeMember, normalizeImportedParties, partyFormatOf,
+      normalizeMember, normalizeImportedParties, partyFormatOf, mergeSavedParties, mergeDeletedParties,
       safeUserId, userApiUrl, userApiUrlForLogin, storageKey, hashPassword,
       learnableMoves, moveStatText,
       generateResponse, analyzePartyWeakness, showActualStats,
@@ -457,6 +457,20 @@ describe('normalizeMember / normalizeImportedParties', () => {
     expect(ctx.partyFormatOf({ name: 'メガ軸(ダブル)' })).toBe('ダブル');
     expect(ctx.partyFormatOf({ name: 'メガ軸(シングル)' })).toBe('シングル');
     expect(ctx.partyFormatOf({ name: '雨パーティ' })).toBe('');
+  });
+
+  test('mergeSavedPartiesはIDキーで統合し、改名で旧名が復活しない', () => {
+    const local = [{ name: '旧名(シングル)', savedAt: '2026-01-01T00:00:00Z', party: [] }];
+    const api = [{ name: '新名', savedAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-02T00:00:00Z', party: [] },
+                 { name: '別パーティ', savedAt: '2026-01-03T00:00:00Z', party: [] }];
+    const merged = ctx.mergeSavedParties(local, api, []);
+    expect(merged.map(e => e.name).sort()).toEqual(['別パーティ', '新名']);
+  });
+
+  test('mergeSavedPartiesはtombstoneで削除済みを復活させない', () => {
+    const local = [{ name: '消したはず', savedAt: '2026-01-01T00:00:00Z', party: [] }];
+    const deleted = ctx.mergeDeletedParties([], [{ id: '2026-01-01T00:00:00Z', deletedAt: '2026-01-02T00:00:00Z' }]);
+    expect(ctx.mergeSavedParties(local, [], deleted)).toEqual([]);
   });
 
   test('normalizeImportedPartiesは不正データを除外し形式エラーを投げる', () => {

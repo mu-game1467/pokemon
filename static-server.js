@@ -2,6 +2,7 @@ const express = require('express');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
+const { mergeDeletedParties, mergeSavedParties } = require('./lib/user-merge');
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -25,7 +26,7 @@ app.get('/api/user/:userId', (req, res) => {
   }
   const filePath = path.join(DATA_DIR, userId + '.json');
   if (!fs.existsSync(filePath)) {
-    return res.status(200).json({ party: [], savedParties: [], battleLogs: [], memo: '', partyName: '' });
+    return res.status(200).json({ party: [], savedParties: [], deletedParties: [], battleLogs: [], memo: '', partyName: '' });
   }
   try {
     const data = JSON.parse(fs.readFileSync(filePath, 'utf8'));
@@ -42,9 +43,13 @@ app.post('/api/user/:userId', (req, res) => {
   }
   const filePath = path.join(DATA_DIR, userId + '.json');
   const existing = fs.existsSync(filePath) ? JSON.parse(fs.readFileSync(filePath, 'utf8')) : {};
+  const deletedParties = mergeDeletedParties(existing.deletedParties, req.body.deletedParties);
   const data = {
     party: req.body.party !== undefined ? req.body.party : (existing.party || []),
-    savedParties: req.body.savedParties !== undefined ? req.body.savedParties : (existing.savedParties || []),
+    savedParties: req.body.savedParties !== undefined
+      ? mergeSavedParties(existing.savedParties, req.body.savedParties, deletedParties)
+      : mergeSavedParties(existing.savedParties, [], deletedParties),
+    deletedParties,
     battleLogs: req.body.battleLogs !== undefined ? req.body.battleLogs : (existing.battleLogs || []),
     memo: req.body.memo !== undefined ? req.body.memo : (existing.memo || ''),
     partyName: req.body.partyName !== undefined ? req.body.partyName : (existing.partyName || ''),

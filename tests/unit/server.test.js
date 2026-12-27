@@ -18,7 +18,7 @@ afterAll(() => {
   }
 });
 
-const DEFAULTS = { party: [], savedParties: [], battleLogs: [], memo: '', partyName: '' };
+const DEFAULTS = { party: [], savedParties: [], deletedParties: [], battleLogs: [], memo: '', partyName: '' };
 
 describe('GET /api/user/:userId', () => {
   test('存在しないユーザーは空デフォルトを200で返す', async () => {

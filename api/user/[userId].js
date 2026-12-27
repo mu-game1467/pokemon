@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
+const { mergeDeletedParties, mergeSavedParties } = require('../../lib/user-merge');
 
 // Persistent storage: Upstash Redis via Vercel Marketplace integration.
 // The integration sets KV_REST_API_URL / KV_REST_API_TOKEN on the project
@@ -23,7 +24,7 @@ function getUserFilePath(userId) {
 }
 
 function emptyData() {
-  return { party: [], savedParties: [], battleLogs: [], memo: '', partyName: '', account: null };
+  return { party: [], savedParties: [], deletedParties: [], battleLogs: [], memo: '', partyName: '', account: null };
 }
 
 async function redisCommand(args) {
@@ -131,9 +132,15 @@ module.exports = async function handler(req, res) {
     } else if (req.method === 'POST') {
       const { data: existing } = await readUser(userId);
       const body = req.body || {};
+      const deletedParties = mergeDeletedParties(existing.deletedParties, body.deletedParties);
       const data = {
         party: body.party !== undefined ? body.party : (existing.party || []),
-        savedParties: body.savedParties !== undefined ? body.savedParties : (existing.savedParties || []),
+        // Union-merge instead of replacing: a stale client cannot drop parties
+        // it does not know about, and tombstones keep deletions deleted.
+        savedParties: body.savedParties !== undefined
+          ? mergeSavedParties(existing.savedParties, body.savedParties, deletedParties)
+          : mergeSavedParties(existing.savedParties, [], deletedParties),
+        deletedParties,
         battleLogs: body.battleLogs !== undefined ? body.battleLogs : (existing.battleLogs || []),
         memo: body.memo !== undefined ? body.memo : (existing.memo || ''),
         partyName: body.partyName !== undefined ? body.partyName : (existing.partyName || ''),
