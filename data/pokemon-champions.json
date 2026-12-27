@@ -29767,7 +29767,7 @@
       "id": "n930",
       "name": "オリーヴァ",
       "pageUrl": "https://yakkun.com/ch/zukan/n930",
-      "iconUrl": "images/pokemon/n930.gif",
+      "iconUrl": "images/pokemon/n930.png",
       "types": [
         "くさタイプ",
         "ノーマルタイプ"
@@ -29830,7 +29830,7 @@
         "マジカルシャイン",
         "あまえる"
       ],
-      "iconTransform": "translate(0.9%,0.0%) scale(1.728)"
+      "iconTransform": "translate(0.0%,-8.0%) scale(0.944)"
     },
     {
       "id": "n931",
