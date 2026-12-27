@@ -1209,8 +1209,9 @@ function getMegaForms(baseName) {
       return Promise.resolve(hash.toString(36));
     }
     function safeUserId(id) { return id.replace(/[^a-zA-Z0-9_-]/g, '').substring(0, 32); }
-    function userApiUrl() { return '/api/user/' + safeUserId(authUserId); }
-    function userApiUrlForLogin(username) { return '/api/user/' + safeUserId(username); }
+    // GitHub Pagesは静的配信でAPIが無いため、Vercel側のAPIをバックエンドとして使う
+    function userApiUrl() { const host = (typeof location !== 'undefined' && location.hostname) || ''; const base = host.endsWith('.github.io') ? 'https://pokecham.vercel.app' : ''; return base + '/api/user/' + safeUserId(authUserId); }
+    function userApiUrlForLogin(username) { const host = (typeof location !== 'undefined' && location.hostname) || ''; const base = host.endsWith('.github.io') ? 'https://pokecham.vercel.app' : ''; return base + '/api/user/' + safeUserId(username); }
     async function fetchFromApi(path, options) {
       try {
         const resp = await fetch(path, { ...options, headers: { 'Content-Type': 'application/json', ...(options?.headers || {}) } });
@@ -1339,7 +1340,11 @@ function getMegaForms(baseName) {
         };
         let authenticated = false;
         if (account) {
-          if (await verifyHash(account)) { authenticated = true; }
+          if (await verifyHash(account)) {
+            authenticated = true;
+            // サーバ側のアカウントが消えていても、ローカルで認証できたら再登録して他端末でも入れるようにする
+            fetchFromApi(userApiUrlForLogin(username), { method: 'POST', body: JSON.stringify({ account: account }) });
+          }
         } else {
           const apiData = await fetchFromApi(userApiUrlForLogin(username));
           if (apiData && apiData.account) {

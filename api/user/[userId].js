@@ -21,6 +21,18 @@ function getUserFilePath(userId) {
 }
 
 module.exports = async function handler(req, res) {
+  // GitHub Pages（別オリジン）からもログインAPIを使えるようにする
+  if (res.setHeader) {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  }
+  if (req.method === 'OPTIONS') {
+    if (res.status) res.status(204);
+    else res.statusCode = 204;
+    if (res.end) res.end();
+    return;
+  }
   try {
   const userId = safeUserId((req.query?.userId || req.params?.userId || '') + '');
 
