@@ -728,7 +728,7 @@ function getMegaForms(baseName) {
       const btn = $('openBattleLog');
       if (btn) btn.disabled = !savedParties.length;
     }
-    function renderSaved() { $('savedSelect').innerHTML='<option value="">保存したパーティを選択</option>'+savedParties.map((entry,index)=>`<option value="${index}">${entry.name}（${entry.party.length}体）</option>`).join(''); $('deleteSaved').disabled=!savedParties.length; updateBattleLogButtonState(); }
+    function renderSaved() { const sel=$('savedSelect'); sel.innerHTML='<option value="">保存したパーティを選択</option>'+savedParties.map((entry,index)=>`<option value="${index}">${entry.name}（${entry.party.length}体）</option>`).join(''); const selId=sel.dataset.selectedId||''; const idx=selId?savedParties.findIndex(entry=>String(entry.savedAt)===selId):-1; sel.value=idx>=0?String(idx):''; if(idx<0) delete sel.dataset.selectedId; $('deleteSaved').disabled=idx<0; updateBattleLogButtonState(); }
     function baseStatTotal(p) { const bs=p.baseStats||{}; return (bs.hp||0)+(bs.attack||0)+(bs.defense||0)+(bs.specialAttack||0)+(bs.specialDefense||0)+(bs.speed||0); }
     function updateSuggestions() { const rawQuery=$('search').value.trim().toLowerCase(); const query=toHiragana(rawQuery); const romajiQuery=toHiraganaFromRomaji(rawQuery); const matchScore=p => { if(!query && !romajiQuery) return 0; const hn=toHiragana(p.name); const enName=(window.SHOWDOWN_TO_JA ? (Object.keys(window.SHOWDOWN_TO_JA).find(sid=>window.SHOWDOWN_TO_JA[sid]===p.name)||'').toLowerCase() : ''); if(hn===query) return 3; if(hn===romajiQuery) return 3; if(rawQuery && enName && enName===rawQuery) return 3; if(hn.includes(query)) return 2; if(hn.includes(romajiQuery)) return 2; if(rawQuery && enName && enName.includes(rawQuery)) return 2; if((p.types||[]).some(t=>toHiragana(t).includes(query))) return 1; if((p.types||[]).some(t=>toHiragana(t).includes(romajiQuery))) return 1; if((p.abilities||[]).some(a=>toHiragana(a).includes(query))) return 1; if((p.abilities||[]).some(a=>toHiragana(a).includes(romajiQuery))) return 1; return 0; };       const results=pokemon.filter(p => !party.some(x=>x.name===p.name) && (!query || !romajiQuery || matchScore(p)>0) && (!typeFilter || p.types.includes(typeFilter))).sort((a,b)=>matchScore(b)-matchScore(a)||baseStatTotal(b)-baseStatTotal(a)).slice(0,8); $('suggestions').innerHTML = results.map(p=>`<button class="suggestion" data-pokemon="${p.name}">${iconMarkup(p)} ${p.name} ${p.types.map(t=>`<span class="type-chip" style="--tc:${typeColor(t)};--tx:${chipTextColor(typeColor(t))};cursor:pointer" data-type-filter="${t}" title="${t}で絞り込み">${t}</span>`).join('')}</button>`).join('') || '<span class="mono" style="color:var(--muted);font-size:11px">候補が見つかりません</span>'; }
     function updateStatus() { const text = party.length===0?'まずはパーティの軸になる1体を選びましょう。':party.length<6?`${6-party.length}枠空いています。弱点補完を意識して追加しましょう。`:'パーティが完成しました。右側の診断レポートを確認できます。'; $('status').querySelector('span').textContent=text; $('status').classList.toggle('ready',party.length===6); }
@@ -1002,8 +1002,10 @@ function getMegaForms(baseName) {
       updateCurrentPartyNameDisplay();
     });
     $('savedSelect').addEventListener('change', () => {
+      if ($('savedSelect').value === '') { delete $('savedSelect').dataset.selectedId; $('deleteSaved').disabled = true; return; }
       const index = Number($('savedSelect').value);
       if (Number.isNaN(index) || !savedParties[index]) return;
+      $('savedSelect').dataset.selectedId = String(savedParties[index].savedAt || '');
       party = savedParties[index].party.map(normalizeMember);
       currentPartyName = savedParties[index].name || '';
       editingEntryId = savedParties[index].savedAt || null;
@@ -1016,6 +1018,7 @@ function getMegaForms(baseName) {
       render();
     });
     $('deleteSaved').addEventListener('click', () => {
+      if ($('savedSelect').value === '') return;
       const index = Number($('savedSelect').value);
       if (Number.isNaN(index) || !savedParties[index]) return;
       if (!confirm(`「${savedParties[index].name}」を削除しますか？`)) return;
@@ -1031,6 +1034,7 @@ function getMegaForms(baseName) {
         updateCurrentPartyNameDisplay();
       }
       savedParties.splice(index, 1);
+      delete $('savedSelect').dataset.selectedId;
       saveAllToServer();
       renderSaved();
       updateBattleLogButtonState();
@@ -1060,6 +1064,8 @@ function getMegaForms(baseName) {
         savedParties = [entry, ...savedParties.filter(x => x.savedAt !== entry.savedAt)].slice(0, 30);
       }
       editingEntryId = null;
+      const savedEntry = savedParties.find(x => x.name === name);
+      if (savedEntry) $('savedSelect').dataset.selectedId = String(savedEntry.savedAt || '');
       saveAllToServer();
       renderSaved();
       updateBattleLogButtonState();
