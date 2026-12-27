@@ -146,7 +146,7 @@ function buildRuntimeScript() {
   const funcs = [
     'getBaseForm', 'getMegaForms', 'getRoleFromStats', 'baseStatTotal',
     'getNatureColor', 'calculateActualStats', 'calculateTypeEffectiveness', 'calculateMoveDamage',
-    'normalizeMember', 'normalizeImportedParties',
+    'normalizeMember', 'normalizeImportedParties', 'partyFormatOf',
     'safeUserId', 'userApiUrl', 'userApiUrlForLogin', 'storageKey', 'hashPassword',
     'learnableMoves', 'moveStatText',
     'generateResponse', 'analyzePartyWeakness', 'showActualStats',
@@ -165,7 +165,7 @@ function buildRuntimeScript() {
       toHiragana, toHiraganaFromRomaji,
       getBaseForm, getMegaForms, getRoleFromStats, baseStatTotal,
       getNatureColor, calculateActualStats, calculateTypeEffectiveness, calculateMoveDamage,
-      normalizeMember, normalizeImportedParties,
+      normalizeMember, normalizeImportedParties, partyFormatOf,
       safeUserId, userApiUrl, userApiUrlForLogin, storageKey, hashPassword,
       learnableMoves, moveStatText,
       generateResponse, analyzePartyWeakness, showActualStats,
@@ -442,14 +442,21 @@ describe('normalizeMember / normalizeImportedParties', () => {
     expect(ctx.normalizeMember(null)).toBeNull();
   });
 
-  test('normalizeImportedPartiesは6体上限・30件上限・不正形式除外', () => {
-    const many = Array.from({ length: 35 }, (_, i) => ({
+  test('normalizeImportedPartiesは6体上限・60件上限・不正形式除外', () => {
+    const many = Array.from({ length: 65 }, (_, i) => ({
       name: 'PT' + i,
       party: Array.from({ length: 8 }, (_, j) => ({ name: 'x' + j })),
     }));
     const result = ctx.normalizeImportedParties(many);
-    expect(result).toHaveLength(30);
+    expect(result).toHaveLength(60);
     result.forEach(entry => expect(entry.party).toHaveLength(6));
+  });
+
+  test('partyFormatOfはformat優先・名前から推定・不明は空', () => {
+    expect(ctx.partyFormatOf({ name: 'x(ダブル)', format: 'シングル' })).toBe('シングル');
+    expect(ctx.partyFormatOf({ name: 'メガ軸(ダブル)' })).toBe('ダブル');
+    expect(ctx.partyFormatOf({ name: 'メガ軸(シングル)' })).toBe('シングル');
+    expect(ctx.partyFormatOf({ name: '雨パーティ' })).toBe('');
   });
 
   test('normalizeImportedPartiesは不正データを除外し形式エラーを投げる', () => {
