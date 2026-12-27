@@ -139,6 +139,28 @@ describe('pokemon-champions.json data integrity', () => {
     });
   });
 
+  test('M-D update Pokemon are present', () => {
+    const mdNames = ['ブーピッグ', 'フライゴン', 'ラティアス', 'メガラティアス', 'ラティオス', 'メガラティオス',
+      'ポリゴンZ', 'ヒードラン', 'メガヒードラン', 'レジギガス', 'ゲッコウガ(きずなへんげ)',
+      'レジエレキ', 'レジドラゴ', 'ヘイラッシャ', 'シャリタツ(そったすがた)', 'シャリタツ(たれたすがた)',
+      'シャリタツ(のびたすがた)', 'メガシャリタツ(そったすがた)'];
+    const names = new Set(champions.pokemon.map(p => p.name));
+    mdNames.forEach(name => {
+      expect(names.has(name)).toBe(true);
+    });
+    expect(champions.regulation).toBe('M-D');
+  });
+
+  test('M-D items are present', () => {
+    const mdItems = ['こだわりハチマキ', 'こだわりメガネ', 'とつげきチョッキ', 'じゃくてんほけん',
+      'ビビリだま', 'ものまねハーブ', 'かえんだま', 'どくどくだま',
+      'ラティアスナイト', 'ラティオスナイト', 'ヒードラナイト', 'シャリタツナイト'];
+    const itemNames = champions.items.map(i => i.name);
+    mdItems.forEach(name => {
+      expect(itemNames).toContain(name);
+    });
+  });
+
   test('items array exists and has entries', () => {
     expect(champions).toHaveProperty('items');
     expect(Array.isArray(champions.items)).toBe(true);

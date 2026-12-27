@@ -364,13 +364,27 @@ describe('calculateMoveDamage（ダメージ計算）', () => {
   });
 
   test('いのちのたま・こだわりハチマキの倍率', () => {
-    const a = mkAttacker({ item: 'いのちのたま' });
     const d = mkDefender();
-    const plain = ctx.calculateMoveDamage(a, 'かえんほうしゃ', d, opts);
-    const boosted = ctx.calculateMoveDamage(a, 'かえんほうしゃ', d, { ...opts, lifeOrb: true });
-    expect(boosted.max).toBeGreaterThan(plain.max);
-    const band = ctx.calculateMoveDamage(mkAttacker({ item: 'こだわりハチマキ' }), 'かえんほうしゃ', d, { ...opts, choiceBand: true });
-    expect(band.max).toBeGreaterThan(ctx.calculateMoveDamage(mkAttacker({ item: 'こだわりハチマキ' }), 'かえんほうしゃ', d, opts).max);
+    // いのちのたま: アイテム所持でもチェックボックスでも1.3倍（重複適用なし）
+    const plain = ctx.calculateMoveDamage(mkAttacker(), 'かえんほうしゃ', d, opts);
+    const byItem = ctx.calculateMoveDamage(mkAttacker({ item: 'いのちのたま' }), 'かえんほうしゃ', d, opts);
+    const byOpt = ctx.calculateMoveDamage(mkAttacker(), 'かえんほうしゃ', d, { ...opts, lifeOrb: true });
+    const both = ctx.calculateMoveDamage(mkAttacker({ item: 'いのちのたま' }), 'かえんほうしゃ', d, { ...opts, lifeOrb: true });
+    expect(byItem.max).toBeGreaterThan(plain.max);
+    expect(byOpt.max).toBe(byItem.max);
+    expect(both.max).toBe(byItem.max);
+    // こだわりハチマキ: 物理技の攻撃1.5倍（特殊技には効かない）
+    const bandPlain = ctx.calculateMoveDamage(mkAttacker(), 'フレアドライブ', d, opts);
+    const band = ctx.calculateMoveDamage(mkAttacker({ item: 'こだわりハチマキ' }), 'フレアドライブ', d, opts);
+    expect(band.max).toBeGreaterThan(bandPlain.max);
+    const bandSpecial = ctx.calculateMoveDamage(mkAttacker({ item: 'こだわりハチマキ' }), 'かえんほうしゃ', d, opts);
+    expect(bandSpecial.max).toBe(plain.max);
+    // こだわりメガネ: 特殊技の特攻1.5倍
+    const specs = ctx.calculateMoveDamage(mkAttacker({ item: 'こだわりメガネ' }), 'かえんほうしゃ', d, opts);
+    expect(specs.max).toBeGreaterThan(plain.max);
+    // とつげきチョッキ: 特殊技に対して特防1.5倍
+    const vest = ctx.calculateMoveDamage(mkAttacker(), 'かえんほうしゃ', mkDefender({ item: 'とつげきチョッキ' }), opts);
+    expect(vest.max).toBeLessThan(plain.max);
   });
 
   test('雨天・晴れのほのお/みず補正', () => {

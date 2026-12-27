@@ -1,6 +1,6 @@
 window.ITEM_DATA = {
   "source": "https://gamewith.jp/pokemon-champions/546487",
-  "fetchedAt": "2026-08-22T17:40:35.566Z",
+  "fetchedAt": "2026-12-28T00:20:00+09:00",
   "items": [
     {
       "name": "ひかりのこな",
@@ -894,61 +894,61 @@ window.ITEM_DATA = {
       "name": "ながねぎ",
       "iconUrl": "images/items/i_item241.png",
       "category": "どうぐ",
-      "description": "カモネギ ネギガナイトが きゅうしょアップ ×2になる。"
+      "description": "カモネギ・ネギガナイトがきゅうしょアップ+2になる。"
     },
     {
       "name": "ゴツゴツメット",
       "iconUrl": "images/items/i_item283.png",
       "category": "どうぐ",
-      "description": "接触技を受けると 相手の最大HPの 1/8のダメージを与える。"
+      "description": "接触技を受けると相手に最大HPの1/6のダメージを与える。"
     },
     {
       "name": "ふうせん",
       "iconUrl": "images/items/i_item284.png",
       "category": "どうぐ",
-      "description": "地面にいないことになり じめんタイプの技 まきびし どくびし ねばねばネット状態が効かない。 技のダメージを受けると その対戦中は 無くなる。"
+      "description": "地面にいないことになりじめんタイプの技・まきびし・どくびし・ねばねばネット状態が効かない。技のダメージを受けるとその対戦中は無くなる。"
     },
     {
       "name": "レッドカード",
       "iconUrl": "images/items/i_item286.png",
       "category": "どうぐ",
-      "description": "技でダメージを与えてきた相手を交代させる。 1度使うと その対戦中は 無くなる。"
+      "description": "技でダメージを与えてきた相手を交代させる。1度使うとその対戦中は無くなる。"
     },
     {
       "name": "ノーマルジュエル",
       "iconUrl": "images/items/i_item291.png",
       "category": "どうぐ",
-      "description": "ノーマルタイプの技の威力が 1.3倍になる。 1度使うと その対戦中は 無くなる。"
+      "description": "ノーマルタイプの技の威力が1.3倍になる。1度使うとその対戦中は無くなる。"
     },
     {
       "name": "グランドコート",
       "iconUrl": "images/items/i_item299.png",
       "category": "どうぐ",
-      "description": "技や特性でフィールドを張った時 継続ターンが3ターン長くなる。 (合計8ターン)"
+      "description": "技と特性でフィールドを張った時継続時間が3ターン長くなる。(合計8ターン)"
     },
     {
       "name": "エレキシード",
       "iconUrl": "images/items/i_item301.png",
       "category": "どうぐ",
-      "description": "エレキフィールド状態の時に 防御が1段階上がる。 1度使うと その対戦中は 無くなる。"
+      "description": "エレキフィールド状態の時に防御が1段階上がる。1度使うとその対戦中は無くなる。"
     },
     {
       "name": "サイコシード",
       "iconUrl": "images/items/i_item302.png",
       "category": "どうぐ",
-      "description": "ミストフィールド状態の時に 特防が1段階上がる。 1度使うと その対戦中は 無くなる。"
+      "description": "サイコフィールド状態の時に特防が1段階上がる。1度使うとその対戦中は無くなる。"
     },
     {
       "name": "ミストシード",
       "iconUrl": "images/items/i_item303.png",
       "category": "どうぐ",
-      "description": "サイコフィールド状態の時に 特防が1段階上がる。 1度使うと その対戦中は 無くなる。"
+      "description": "ミストフィールド状態の時に特防が1段階上がる。1度使うとその対戦中は無くなる。"
     },
     {
       "name": "グラスシード",
       "iconUrl": "images/items/i_item304.png",
       "category": "どうぐ",
-      "description": "グラスフィールド状態の時に 防御が1段階上がる。 1度使うと その対戦中は 無くなる。"
+      "description": "グラスフィールド状態の時に防御が1段階上がる。1度使うとその対戦中は無くなる。"
     },
     {
       "name": "アブソルナイトZ",
@@ -985,6 +985,90 @@ window.ITEM_DATA = {
       "iconUrl": "images/items/i_item_m566.png",
       "category": "",
       "description": "セグレイブがバトル中メガシンカ可能になる。"
+    },
+    {
+      "name": "こだわりハチマキ",
+      "iconUrl": "images/items/i_item210.png",
+      "category": "どうぐ",
+      "description": "攻撃が1.5倍になるが、1度技を出すと交代するまでその技しか出せなくなる。"
+    },
+    {
+      "name": "こだわりメガネ",
+      "iconUrl": "images/items/i_item272.png",
+      "category": "どうぐ",
+      "description": "特攻が1.5倍になるが、1度技を出すと交代するまでその技しか出せなくなる。"
+    },
+    {
+      "name": "しめつけバンド",
+      "iconUrl": "images/items/i_item285.png",
+      "category": "どうぐ",
+      "description": "バインド状態で与えるダメージが相手の最大HPの1/8ではなく1/6になる。"
+    },
+    {
+      "name": "だっしゅつボタン",
+      "iconUrl": "images/items/i_item290.png",
+      "category": "どうぐ",
+      "description": "技のダメージを受けた時手持ちに戻る。1度使うとその対戦中は無くなる。"
+    },
+    {
+      "name": "じゃくてんほけん",
+      "iconUrl": "images/items/i_item292.png",
+      "category": "どうぐ",
+      "description": "効果バツグンの技を受けた時、攻撃・特攻が2段階上がる。1度使うとその対戦中は無くなる。"
+    },
+    {
+      "name": "とつげきチョッキ",
+      "iconUrl": "images/items/i_item293.png",
+      "category": "どうぐ",
+      "description": "特防が1.5倍になるが、変化技が出せなくなる。"
+    },
+    {
+      "name": "ビビリだま",
+      "iconUrl": "images/items/i_item298.png",
+      "category": "どうぐ",
+      "description": "いかくを受けた時、素早さが1段階上げる。1ド使うとその対戦中は無くなる。"
+    },
+    {
+      "name": "かえんだま",
+      "iconUrl": "images/items/i_item312.png",
+      "category": "どうぐ",
+      "description": "ターン終わりにやけど状態になる。"
+    },
+    {
+      "name": "どくどくだま",
+      "iconUrl": "images/items/i_item313.png",
+      "category": "どうぐ",
+      "description": "ターン終わりにもうどく状態になる。"
+    },
+    {
+      "name": "ものまねハーブ",
+      "iconUrl": "images/items/i_item456.png",
+      "category": "どうぐ",
+      "description": "相手の能力が上がった時、自分も同じように能力が上がる。1度使うとその対戦中は無くなる。"
+    },
+    {
+      "name": "シャリタツナイト",
+      "iconUrl": "images/items/i_item_m594.png",
+      "category": "",
+      "description": "シャリタツがバトル中メガシンカ可能になる。"
+    },
+    {
+      "name": "ヒードラナイト",
+      "iconUrl": "images/items/i_item_m612.png",
+      "category": "",
+      "description": "ヒードランがバトル中メガシンカ可能になる。"
+    },
+    {
+      "name": "ラティオスナイト",
+      "iconUrl": "images/items/i_item_m631.png",
+      "category": "",
+      "description": "ラティオスがバトル中メガシンカ可能になる。"
+    },
+    {
+      "name": "ラティアスナイト",
+      "iconUrl": "images/items/i_item_m632.png",
+      "category": "",
+      "description": "ラティアスがバトル中メガシンカ可能になる。"
     }
   ]
 };
