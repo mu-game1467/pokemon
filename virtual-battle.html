@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>仮想対戦トレーナー（アイコン版） | AIと一緒に選出・行動を考える</title>
-<meta name="virtual-battle-build" content="hpbar-contained-2026-12-29">
+<meta name="virtual-battle-build" content="hpbar-footer-exec-2026-12-29">
 <style>
 *{box-sizing:border-box} body{font-family:"Hiragino Sans","Noto Sans JP",sans-serif;background:#141c2a;color:#eef2f8;margin:0;padding:5px 7px;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
 .ttl{font-size:14px;white-space:nowrap}
@@ -64,8 +64,8 @@ textarea{width:100%;background:#0f1726;color:#dfe9f7;border:1px solid #3a4f73;bo
 #preview.hidden,#battle.hidden,#review.hidden{display:none}
 #preview .grid3,#battle .grid3{flex:1;min-height:0;overflow:auto;padding-right:4px}
 #review{flex:1;min-height:0;overflow:auto}
-.sticky-actions{order:99;flex:none;background:rgba(20,28,42,.98);padding:3px;border-radius:9px;box-shadow:0 4px 18px rgba(0,0,0,.45);width:min(760px,100%);margin:4px auto 0}
-.sticky-actions button{width:100%;padding:7px 12px;font-size:14px}
+.sticky-actions{order:99;flex:none;display:flex;gap:8px;background:rgba(20,28,42,.98);padding:3px;border-radius:9px;box-shadow:0 4px 18px rgba(0,0,0,.45);width:min(760px,100%);margin:4px auto 0}
+.sticky-actions button{flex:1;width:auto;padding:7px 12px;font-size:14px}
 .sticky-exec{position:static;background:rgba(20,28,42,.96);padding:6px;border-radius:10px;box-shadow:0 4px 18px rgba(0,0,0,.45)}
 @media(max-height:800px){.card{min-height:48px}.card img{width:40px;height:40px}.log{max-height:140px}.field{padding:5px}.panel{padding:5px 7px;margin:3px 0}.mon img{width:36px;height:36px}.act{padding:5px 3px;min-height:34px}.act img{width:34px;height:34px}}
 @media(max-width:1200px){body{padding:6px 8px}.grid3{gap:6px}.card .meta{font-size:10.5px}}
@@ -125,7 +125,7 @@ body.playing details{display:none}
 .guide{min-height:0}
 </style></head><body><div class="wrap">
 <div class="bar">
-<b class="ttl">仮想対戦</b><span class="build">アイコン版・HPバー修正版</span><button id="barToggle" type="button">設定</button>
+<b class="ttl">仮想対戦</b><span class="build">アイコン版・HPバー/フッタ実行版</span><button id="barToggle" type="button">設定</button>
 <label class="setting">自分 <input type="text" id="partySearch" placeholder="絞り込み"></label>
 <select class="setting" id="partySel"></select>
 <button class="setting" id="partyRandom">ランダム</button>
@@ -137,7 +137,7 @@ body.playing details{display:none}
 
 <div id="preview" class="hidden">
 <div class="phase">チームプレビュー ― アイコンをクリックして3体選出（順=先発→後発・マウスを乗せると詳細）</div>
-<div class="sticky-actions"><button class="primary" id="decideSel" disabled>この3体で選出を決定して、AIの選出を見る</button></div>
+<div class="sticky-actions" id="previewFooter"><button class="primary" id="decideSel" disabled>この3体で選出を決定して、AIの選出を見る</button></div>
 <div class="grid3">
 <div class="panel"><h2 id="ownTitle">自分</h2><div class="team6" id="own6"></div></div>
 <div class="panel center-panel"><h2>選出の考え方</h2>
@@ -154,7 +154,7 @@ body.playing details{display:none}
 
 <div id="battle" class="hidden">
 <div class="phase" id="phaseLabel"></div>
-<div class="sticky-actions"><button class="primary" id="decideAct" disabled>この行動で決定して、AIの選択を見る</button></div>
+<div class="sticky-actions" id="battleFooter"><button class="primary" id="decideAct" disabled>この行動で決定して、AIの選択を見る</button></div>
 <div class="grid3">
 <div class="col">
 <div class="panel"><h2>プレイヤーの行動</h2><div id="actionArea" style="margin-top:8px"></div>
@@ -990,6 +990,14 @@ function initTooltip(){
   document.addEventListener('scroll',hide,true);
 }
 let pendingTeamChange=false; // 検索で一時的に候補が無くなっても、候補が戻ったら旧情報を残さず再開する
+function setPreviewFooter(){
+  $('previewFooter').innerHTML='<button class="primary" id="decideSel" disabled>この3体で選出を決定して、AIの選出を見る</button>';
+  $('decideSel').onclick=decideSelection;
+}
+function setBattleFooter(){
+  $('battleFooter').innerHTML='<button class="primary" id="decideAct" disabled>この行動で決定して、AIの選択を見る</button>';
+  $('decideAct').onclick=decideAction;
+}
 function clearStaleInfo(){
   // 前の選出・AIの考え・選んだ技・対戦ログ・振り返りを残さない
   $('mochiSel').innerHTML='';$('mochiPanel').innerHTML='';
@@ -1000,7 +1008,7 @@ function clearStaleInfo(){
   $('reviewBody').innerHTML='';$('exportText').value='';
   $('phaseLabel').textContent='';$('ownTitle').textContent='';$('oppTitle').textContent='';
   $('kenSel').innerHTML='未選択（3体クリック）';
-  $('decideSel').disabled=true;$('decideAct').disabled=true;
+  setPreviewFooter();setBattleFooter();
 }
 function partyOptions(){
   const q=$('partySearch').value.trim();
@@ -1097,9 +1105,10 @@ function renderPreview(){
     +(G.kenSel.length
       ?G.kenSel.map((i,k)=>(k===0?'先発: ':'')+esc(DATA.species[G.own.m[i][0]][0])).join(' → ')
       :'未選択（3体クリック）');
+  if(!$('decideSel'))setPreviewFooter();
   $('decideSel').disabled=G.kenSel.length!==3;
 }
-$('decideSel').onclick=()=>{
+function decideSelection(){
   const rec=recommendSelection(G.own,G.opp);
   G.mochiSel=rec.sel;
   const ownMons=G.own.m.map(makeMon),oppMons=G.opp.m.map(makeMon);
@@ -1121,13 +1130,12 @@ $('decideSel').onclick=()=>{
     +'<br>役割の内訳: '+(rec.roles.join('・')||'対面中心')
     +'<br>警戒すべき相手: '+threats.map(t=>esc(t.name)).join('、')+'（自軍で回答が薄い順）'
     +'<br>相性表の数字は「与ダメージ期待値−被ダメージ期待値＋素早さ」で、プラスほど有利な対面だよ。</div>'
-    +'<table><tr><th>自分＼相手</th>'+oppMons.map(f=>'<th>'+esc(f.name)+'</th>').join('')+'</tr>'+rows+'</table>'
-    +'<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">'
-    +'<button class="primary" id="useKenSel">プレイヤーの選出で対戦開始</button>'
-    +'<button id="useMochiSel">AIの選出で対戦開始</button></div>';
+    +'<table><tr><th>自分＼相手</th>'+oppMons.map(f=>'<th>'+esc(f.name)+'</th>').join('')+'</tr>'+rows+'</table>';
+  $('previewFooter').innerHTML='<button class="primary" id="useKenSel">プレイヤーの選出で対戦開始</button>'
+    +'<button id="useMochiSel">AIの選出で対戦開始</button>';
   $('useKenSel').onclick=()=>startBattle(G.kenSel,'ken');
   $('useMochiSel').onclick=()=>startBattle(rec.sel,'mochi');
-};
+}
 function startBattle(sel,who){
   G.finalSel=sel;G.selWho=who;G.phase='battle';G.replacement=false;
   const oppRec=recommendSelection(G.opp,G.own);
@@ -1201,6 +1209,7 @@ function renderBattle(){
 function beginTurn(){
   const st=G.state;
   if(st.winner!==null)return finishBattle();
+  setBattleFooter();
   G.kenAct=null;G.mochiRanked=null;G.ideal=null;
   const me=sideMon(st,0);
   G.replacement=me.hp<=0;
@@ -1263,7 +1272,7 @@ function withMega(act){
   return act;
 }
 function actKey(act){return act.kind==='switch'?'switch'+act.to:act.move+(act.mega?'@mega':'')}
-$('decideAct').onclick=()=>{
+function decideAction(){
   const st=G.state;
   G.kenAct=withMega(G.kenAct);
   if(G.replacement){
@@ -1299,17 +1308,14 @@ $('decideAct').onclick=()=>{
       :' <span class="small">（相手の有力手を想定した1ターン先読みでは、AIの選択よりこちらが良い）</span>')
     +'</div>'+oppLikely
     +'<h3>候補の順位と理由</h3><table><tr><th>#</th><th>行動</th><th>評価</th><th>理由</th></tr>'+top+'</table>'
-    +'<div class="sticky-exec" style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">'
-    +'<button class="primary" id="execKen">プレイヤーの選択で実行</button>'
+    +'<div class="small" style="margin-top:6px">実行ボタンはフッタにあるよ。どれで実行したかは振り返りに残る。まずは自分の読みを試すのがおすすめ。</div>';
+  $('battleFooter').innerHTML='<button class="primary" id="execKen">プレイヤーの選択で実行</button>'
     +(agree?'':'<button id="execMochi">AIの選択で実行</button>')
-    +(!idealAgree&&actKey(G.kenAct)!==actKey(ideal.act)?'<button id="execIdeal">推奨で実行</button>':'')
-    +'</div>'
-    +'<div class="small" style="margin-top:6px">どれで実行したかは振り返りに残るよ。まずは自分の読みを試すのがおすすめ。</div>';
-  $('decideAct').disabled=true;
+    +(!idealAgree&&actKey(G.kenAct)!==actKey(ideal.act)?'<button id="execIdeal">推奨で実行</button>':'');
   $('execKen').onclick=()=>executeChosen(G.kenAct,'ken');
   const em=$('execMochi');if(em)em.onclick=()=>executeChosen(mochi.act,'mochi');
   const ei=$('execIdeal');if(ei)ei.onclick=()=>executeChosen(ideal.act,'ideal');
-};
+}
 function oppChoose(){
   const st=G.state;
   if(sideMon(st,1).hp<=0){
@@ -1366,7 +1372,7 @@ function handlePending(){
     G.replacement=true;G.kenAct=null;
     $('phaseLabel').textContent=reason+' ― 交代先を選んでね';
     renderActions();renderBattle();
-    $('decideAct').disabled=true;
+    setBattleFooter();
     $('mochiPanel').innerHTML='<span class="small">交代先を決めると、AIの推奨を開示するよ。</span>';
     return;
   }
@@ -1392,7 +1398,7 @@ function handlePending(){
       ?'両者倒れた ― 繰り出し先を選んでね（相手も同時に繰り出す）'
       :'繰り出し ― 次に出すポケモンを選んでね');
     renderActions();renderBattle();
-    $('decideAct').disabled=true;
+    setBattleFooter();
     $('mochiPanel').innerHTML='<span class="small">繰り出し先を決めると、AIの推奨を開示するよ。</span>';
     return;
   }
@@ -1408,7 +1414,7 @@ function finishBattle(){
   const result=st.winner===0?'勝ち':st.winner===1?'負け':'引き分け';
   $('phaseLabel').textContent='対戦終了 ― '+result;
   $('actionArea').innerHTML='<div class="small">おつかれさま。下の振り返りを見てね。</div>';
-  $('decideAct').disabled=true;
+  setBattleFooter();
   renderBattle();
   const turns=G.records.filter(r=>r.type==='turn'||r.type==='replacement');
   const agree=turns.filter(r=>r.agree).length;
