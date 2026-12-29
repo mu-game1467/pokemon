@@ -4,48 +4,52 @@
 <meta name="robots" content="noindex, nofollow">
 <title>仮想対戦トレーナー | AIと一緒に選出・行動を考える</title>
 <style>
-*{box-sizing:border-box} body{font-family:"Hiragino Sans","Noto Sans JP",sans-serif;background:#141c2a;color:#eef2f8;margin:0;padding:14px 18px;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
-h1{font-size:20px;margin:4px 0} .sub{color:#9db4d0;font-size:13px;line-height:1.6}
-.wrap{max-width:1500px;margin:0 auto;width:100%;flex:1;min-height:0;display:flex;flex-direction:column}
-.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:#1e2a3f;border-radius:12px;padding:10px 12px;margin:10px 0}
-select,input[type=text]{background:#0f1726;color:#eef2f8;border:1px solid #3a4f73;border-radius:8px;padding:7px 9px;font-size:14px;max-width:340px}
-button{background:#35507a;color:#fff;border:0;border-radius:9px;padding:9px 16px;font-size:15px;cursor:pointer}
+*{box-sizing:border-box} body{font-family:"Hiragino Sans","Noto Sans JP",sans-serif;background:#141c2a;color:#eef2f8;margin:0;padding:8px 10px;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+.top{display:flex;gap:12px;align-items:baseline;flex:none;min-width:0}
+h1{font-size:18px;margin:0;white-space:nowrap} .sub{color:#9db4d0;font-size:12px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wrap{max-width:none;margin:0;width:100%;flex:1;min-height:0;display:flex;flex-direction:column}
+.bar{display:flex;gap:6px;flex-wrap:nowrap;align-items:center;background:#1e2a3f;border-radius:10px;padding:6px 8px;margin:6px 0;flex:none}
+.bar>*{flex:none}.bar label{display:flex;gap:5px;align-items:center;white-space:nowrap}
+#partySel{flex:1 1 240px;min-width:140px}#oppSel{flex:1 1 200px;min-width:120px}
+#partySearch{width:128px}
+select,input[type=text]{background:#0f1726;color:#eef2f8;border:1px solid #3a4f73;border-radius:7px;padding:5px 7px;font-size:13px;min-width:0}
+button{background:#35507a;color:#fff;border:0;border-radius:8px;padding:6px 12px;font-size:14px;cursor:pointer;white-space:nowrap}
 button:hover{background:#42659a} button:disabled{opacity:.4;cursor:default}
 button.primary{background:#2e7d4f} button.primary:hover{background:#37965f}
 button.warn{background:#8a5a1e}
-label{font-size:13px;color:#c6d4e8}
-.grid3{display:grid;grid-template-columns:1fr 1.25fr 1fr;gap:12px;align-items:start}
-@media(max-width:1050px){.grid3{grid-template-columns:1fr}}
-.panel{background:#1e2a3f;border-radius:12px;padding:12px 14px;margin:10px 0}
-.panel h2{font-size:16px;margin:2px 0 8px} .panel h3{font-size:14px;margin:10px 0 5px;color:#ffd54f}
-.team6{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+label{font-size:12px;color:#c6d4e8}
+.grid3{display:grid;grid-template-columns:1.05fr 1.15fr 1.05fr;gap:8px;align-items:start}
+@media(max-width:860px){.grid3{grid-template-columns:1fr}.bar{flex-wrap:wrap}.sub{display:none}}
+.panel{background:#1e2a3f;border-radius:10px;padding:8px 10px;margin:6px 0}
+.panel h2{font-size:15px;margin:1px 0 6px} .panel h3{font-size:13px;margin:8px 0 4px;color:#ffd54f}
+.team6{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 @media(max-width:700px){.team6{grid-template-columns:repeat(2,1fr)}}
-.card{background:#263650;border:2px solid transparent;border-radius:11px;padding:9px 10px;cursor:pointer;position:relative;min-height:104px}
+.card{background:#263650;border:2px solid transparent;border-radius:10px;padding:7px 8px;cursor:pointer;position:relative;min-height:82px}
 .card:hover{border-color:#5b7cab}.card.sel{border-color:#ffd54f;background:#31476b}
-.card .ord{position:absolute;top:6px;right:8px;background:#ffd54f;color:#222;font-weight:bold;border-radius:50%;width:24px;height:24px;text-align:center;line-height:24px}
-.card img{width:52px;height:52px;image-rendering:pixelated;vertical-align:middle}
-.card .nm{font-weight:bold;font-size:15px}.card .meta{font-size:12px;color:#b9cbe4;line-height:1.55}
+.card .ord{position:absolute;top:5px;right:6px;background:#ffd54f;color:#222;font-weight:bold;border-radius:50%;width:22px;height:22px;text-align:center;line-height:22px}
+.card img{width:42px;height:42px;image-rendering:pixelated;vertical-align:middle}
+.card .nm{font-weight:bold;font-size:14px}.card .meta{font-size:11px;color:#b9cbe4;line-height:1.45}
 .type{display:inline-block;border-radius:6px;padding:0 6px;font-size:11px;margin-right:3px;background:#43597c;color:#fff}
-.field{background:linear-gradient(#2b4a6f,#3d6b4f);border-radius:14px;padding:14px}
-.side{display:flex;gap:14px;align-items:center;margin:8px 0}.side.foe{flex-direction:row-reverse;text-align:right}
-.mon{background:rgba(0,0,0,.5);border-radius:11px;padding:10px 14px;min-width:260px;flex:1}
-.mon .name{font-size:20px;font-weight:bold}.mon img{width:64px;height:64px;image-rendering:pixelated}
-.hpbar{height:13px;background:#222;border-radius:7px;overflow:hidden;margin:6px 0}
+.field{background:linear-gradient(#2b4a6f,#3d6b4f);border-radius:12px;padding:9px;margin:6px 0}
+.side{display:flex;gap:10px;align-items:center;margin:5px 0}.side.foe{flex-direction:row-reverse;text-align:right}
+.mon{background:rgba(0,0,0,.5);border-radius:10px;padding:7px 11px;min-width:0;flex:1}
+.mon .name{font-size:18px;font-weight:bold}.mon img{width:52px;height:52px;image-rendering:pixelated}
+.hpbar{height:11px;background:#222;border-radius:6px;overflow:hidden;margin:4px 0}
 .hpfill{height:100%;background:#4caf50;transition:width .4s}.hpfill.mid{background:#ffc107}.hpfill.low{background:#f44336}
 .chips{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}
 .chip{background:rgba(0,0,0,.45);border-radius:8px;padding:3px 8px;font-size:12px}
 .chip.active{outline:2px solid #ffd54f}.chip.faint{opacity:.4;text-decoration:line-through}
-.acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.act{background:#263650;border:2px solid #3a4f73;border-radius:11px;padding:10px;cursor:pointer;text-align:left;color:#eef2f8;font-size:15px;width:100%}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.act{background:#263650;border:2px solid #3a4f73;border-radius:10px;padding:7px 9px;cursor:pointer;text-align:left;color:#eef2f8;font-size:14px;width:100%}
 .act:hover{border-color:#7ea2d4}.act.sel{border-color:#ffd54f;background:#31476b}
-.act .meta{font-size:12px;color:#b9cbe4;line-height:1.5}
+.act .meta{font-size:11px;color:#b9cbe4;line-height:1.4}
 .act:disabled{opacity:.4;cursor:default}
-table{border-collapse:collapse;font-size:13px;width:100%}td,th{padding:4px 7px;text-align:left;border-bottom:1px solid #31476b;vertical-align:top}
-.good{color:#8fe3a8}.bad{color:#ff9d9d}.gold{color:#ffd54f}.small{font-size:12px;color:#9db4d0;line-height:1.6}
-.log{max-height:300px;overflow:auto;font-size:13.5px;line-height:1.75}
-.log .turn{color:#ffd54f;font-weight:bold;margin-top:8px}
-textarea{width:100%;background:#0f1726;color:#dfe9f7;border:1px solid #3a4f73;border-radius:9px;padding:9px;font-size:13px}
-.hidden{display:none}.phase{font-size:17px;font-weight:bold;color:#ffd54f}
+table{border-collapse:collapse;font-size:12px;width:100%}td,th{padding:3px 6px;text-align:left;border-bottom:1px solid #31476b;vertical-align:top}
+.good{color:#8fe3a8}.bad{color:#ff9d9d}.gold{color:#ffd54f}.small{font-size:12px;color:#9db4d0;line-height:1.5}
+.log{max-height:220px;overflow:auto;font-size:13px;line-height:1.6}
+.log .turn{color:#ffd54f;font-weight:bold;margin-top:6px}
+textarea{width:100%;background:#0f1726;color:#dfe9f7;border:1px solid #3a4f73;border-radius:8px;padding:7px;font-size:13px}
+.hidden{display:none}.phase{font-size:15px;font-weight:bold;color:#ffd54f;flex:none;padding:2px 0}
 .kbd{background:#0f1726;border-radius:5px;padding:0 6px;font-size:12px}
 
 /* App shell: the grid scrolls internally and the decide bar sits in
@@ -55,19 +59,18 @@ textarea{width:100%;background:#0f1726;color:#dfe9f7;border:1px solid #3a4f73;bo
 #preview.hidden,#battle.hidden,#review.hidden{display:none}
 #preview .grid3,#battle .grid3{flex:1;min-height:0;overflow:auto;padding-right:4px}
 #review{flex:1;min-height:0;overflow:auto}
-.sticky-actions{order:99;flex:none;background:rgba(20,28,42,.98);padding:8px;border-radius:11px;box-shadow:0 4px 18px rgba(0,0,0,.45);width:min(760px,100%);margin:10px auto 0}
-.sticky-actions button{width:100%;padding:12px 16px;font-size:16px}
-.sticky-exec{position:static;background:rgba(20,28,42,.96);padding:8px;border-radius:11px;box-shadow:0 4px 18px rgba(0,0,0,.45)}
-@media(max-height:900px){.card{min-height:88px;padding:7px 9px}.card img{width:42px;height:42px}.log{max-height:200px}.field{padding:10px}.panel{padding:10px 12px}}
-details{margin:6px 0}summary{cursor:pointer;color:#c6d4e8}
+.sticky-actions{order:99;flex:none;background:rgba(20,28,42,.98);padding:5px;border-radius:10px;box-shadow:0 4px 18px rgba(0,0,0,.45);width:min(760px,100%);margin:6px auto 0}
+.sticky-actions button{width:100%;padding:9px 14px;font-size:15px}
+.sticky-exec{position:static;background:rgba(20,28,42,.96);padding:6px;border-radius:10px;box-shadow:0 4px 18px rgba(0,0,0,.45)}
+@media(max-height:800px){.card{min-height:72px;padding:6px 8px}.card img{width:36px;height:36px}.log{max-height:160px}.field{padding:7px}.panel{padding:7px 9px;margin:5px 0}.mon img{width:44px;height:44px}.act{padding:6px 8px}}
+@media(max-width:1200px){body{padding:6px 8px}.grid3{gap:6px}.card .meta{font-size:10.5px}}
+details{margin:6px 0;flex:none}details.panel{padding:5px 10px}summary{cursor:pointer;color:#c6d4e8;font-size:12px}
 </style></head><body><div class="wrap">
-<h1>仮想対戦トレーナー</h1>
-<div class="sub">シミュレーションの再生ではなく、<b>仮想の対戦</b>として進める画面です。<br>
-流れ: <b>①6体から3体選出（プレイヤーが先に決める）→ AIの選出と理由を開示 → ②毎ターン プレイヤーが行動を選ぶ → AIの選択と「実際にどうすべきか」を開示 → 最終行動を決めて実行</b>。<br>
-相手の型は対戦中は原則非表示（使った技・判明した持ち物だけ表示）。下の「相手の型を表示」でいつでも確認できる。エンジンは主要な仕組みのみの簡易版で、細部は実戦とずれることがある。</div>
+<div class="top"><h1>仮想対戦トレーナー</h1>
+<div class="sub">①6体から3体選出 → AIの選出を開示　②毎ターン行動を選ぶ → AIの選択と「実際にどうすべきか」を開示 → 実行。相手の型は原則非表示（判明分のみ）。</div></div>
 
 <div class="bar">
-<label>自分のパーティー <input type="text" id="partySearch" placeholder="名前で絞り込み"></label>
+<label>自分 <input type="text" id="partySearch" placeholder="名前で絞り込み"></label>
 <select id="partySel"></select>
 <button id="partyRandom">ランダム</button>
 <label>相手 <select id="oppSel"></select></label>
@@ -118,8 +121,9 @@ details{margin:6px 0}summary{cursor:pointer;color:#c6d4e8}
 <button id="newOppBtn">相手を変えてもう1戦</button>
 </div></div></div>
 
-<details class="panel"><summary>この画面の前提・簡易エンジンの範囲</summary>
+<details class="panel"><summary>使い方・この画面の前提・簡易エンジンの範囲</summary>
 <div class="small">
+・シミュレーションの再生ではなく、仮想の対戦として進める画面だよ。プレイヤーが先に選出・行動を決めると、AIの選出・選択と理由、「実際にどうすべきか」を開示する。相手の型は対戦中は原則非表示（使った技・判明した持ち物だけ表示）で、「相手の型を表示」でいつでも確認できる。エンジンは主要な仕組みのみの簡易版で、細部は実戦とずれることがある。<br>
 ・AIの選択は、改善したシングルシミュレータと同じ考え方（与ダメージ期待値・先に倒される手の割引・先制技の価値・積みの安全確認・交代の対面改善）を画面用に移植したヒューリスティックだよ。「実際にどうすべきか」は、相手の有力手3つを想定して1ターン先まで読んだ推奨で、AIの選択と違う場合は理由を出す。<br>
 ・相手AIも同じヒューリスティック＋少しのランダム。読み合いは再現していない。<br>
 ・実装している主なもの: タイプ相性・一致補正・能力変化・状態異常・設置技・壁・天候/フィールドの主要補正・メガシンカ（1体）・こだわり系の技固定・きあいのタスキ・たべのこし・オボンのみ・いのちのたま・とつげきチョッキ・ふうせん・いかく・ふゆう等の主要特性・積み技・回復技・ピボット技・すてゼリフ・バトンタッチ・ねこだまし/ふいうち/であいがしらの条件。<br>
