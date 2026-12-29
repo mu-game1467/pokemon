@@ -48,9 +48,9 @@ textarea{width:100%;background:#0f1726;color:#dfe9f7;border:1px solid #3a4f73;bo
 .hidden{display:none}.phase{font-size:17px;font-weight:bold;color:#ffd54f}
 .kbd{background:#0f1726;border-radius:5px;padding:0 6px;font-size:12px}
 
-.sticky-actions{position:sticky;bottom:8px;z-index:5;background:rgba(20,28,42,.94);padding:8px;border-radius:11px;box-shadow:0 4px 18px rgba(0,0,0,.45)}
+.sticky-actions{position:sticky;top:8px;z-index:5;background:rgba(20,28,42,.96);padding:8px;border-radius:11px;box-shadow:0 4px 18px rgba(0,0,0,.45)}
 .sticky-actions button{width:100%;padding:12px 16px;font-size:16px}
-#mochiPanel button.primary{position:sticky;bottom:8px;z-index:5;box-shadow:0 4px 18px rgba(0,0,0,.45)}
+.sticky-exec{position:sticky;bottom:8px;z-index:5;background:rgba(20,28,42,.96);padding:8px;border-radius:11px;box-shadow:0 4px 18px rgba(0,0,0,.45)}
 @media(max-height:900px){.card{min-height:88px;padding:7px 9px}.card img{width:42px;height:42px}.log{max-height:200px}.field{padding:10px}.panel{padding:10px 12px}}
 details{margin:6px 0}summary{cursor:pointer;color:#c6d4e8}
 </style></head><body><div class="wrap">
@@ -75,8 +75,7 @@ details{margin:6px 0}summary{cursor:pointer;color:#c6d4e8}
 <div class="panel"><h2 id="ownTitle">自分</h2><div class="team6" id="own6" style="grid-template-columns:repeat(2,1fr)"></div></div>
 <div class="panel"><h2>選出の考え方</h2>
 <div class="small">まずプレイヤーが選んでください。決めたら、AIの選出・理由・相手への勝ち筋と警戒すべき相手を開示するよ。自分の選出を変えてもいいし、そのまま進めてもいい（どちらを選んだかは振り返りに残る）。</div>
-<h3>プレイヤーの選出</h3><div id="kenSel">未選択（3体クリック）</div>
-<div class="sticky-actions" style="margin-top:10px"><button class="primary" id="decideSel" disabled>選出を決定して、AIの選出を見る</button></div>
+<h3>プレイヤーの選出</h3><div class="sticky-actions"><button class="primary" id="decideSel" disabled>選出を決定して、AIの選出を見る</button></div><div id="kenSel" style="margin-top:8px">未選択（3体クリック）</div>
 <div id="mochiSel"></div></div>
 <div class="panel"><h2 id="oppTitle">相手</h2><div class="team6" id="opp6" style="grid-template-columns:repeat(2,1fr)"></div></div>
 </div></div>
@@ -85,9 +84,8 @@ details{margin:6px 0}summary{cursor:pointer;color:#c6d4e8}
 <div class="phase" id="phaseLabel"></div>
 <div class="grid3">
 <div>
-<div class="panel"><h2>プレイヤーの行動</h2><div id="actionArea"></div>
+<div class="panel"><h2>プレイヤーの行動</h2><div class="sticky-actions"><button class="primary" id="decideAct" disabled>この行動で決定して、AIの選択を見る</button></div><div id="actionArea" style="margin-top:8px"></div>
 <div id="megaArea" style="margin-top:8px"></div>
-<div class="sticky-actions" style="margin-top:10px"><button class="primary" id="decideAct" disabled>この行動で決定して、AIの選択を見る</button></div>
 <div class="small" style="margin-top:6px">技のダメージ目安は、相手の現在の型（メガ前後・能力変化・壁など）を前提にした概算だよ。</div></div>
 <div class="panel"><h2>自分のチーム</h2><div id="ownTeam"></div></div>
 </div>
@@ -880,8 +878,16 @@ function initSelectors(){
   // 保存パーティーも相手にできる
   const sep=document.createElement('option');sep.disabled=true;sep.textContent='― 保存パーティーから ―';opp.appendChild(sep);
   DATA.parties.forEach((p,i)=>{const o=document.createElement('option');o.value='p'+i;o.textContent=p.n;opp.appendChild(o)});
-  $('partySearch').addEventListener('input',partyOptions);
-  $('partyRandom').onclick=()=>{$('partySel').selectedIndex=Math.floor(Math.random()*$('partySel').options.length);if(G)startPreview()};
+  $('partySearch').addEventListener('input',()=>{
+    const before=$('partySel').value;
+    partyOptions();
+    // 検索で実質的にチームが変わったら、前の選出・対戦情報を残さない
+    if(G&&$('partySel').value!==before){
+      if($('partySel').value)startPreview();
+      else{G=null;$('preview').classList.add('hidden');$('battle').classList.add('hidden');$('review').classList.add('hidden')}
+    }
+  });
+  $('partyRandom').onclick=()=>{if(!$('partySel').options.length)return;$('partySel').selectedIndex=Math.floor(Math.random()*$('partySel').options.length);if(G)startPreview()};
   $('oppRandom').onclick=()=>{$('oppSel').selectedIndex=Math.floor(Math.random()*DATA.opponents.length);if(G)startPreview()};
   $('partySel').onchange=()=>{if(G)startPreview()};
   $('oppSel').onchange=()=>{if(G)startPreview()};
@@ -1081,7 +1087,7 @@ function renderActions(){
           +(hi>=foe.hp?' <span class="gold">倒せる可能性</span>':'');
       }
       return '<button class="act" data-kind="move" data-move="'+esc(a.move)+'">'+esc(a.move)
-        +'<div class="meta">'+esc(mv.type)+'・'+esc(mv.cat)+(mv.power?'・威力'+mv.power:'')
+        +'<div class="meta">'+esc(mv.type)+'・'+esc(mv.cat)+(mv.power?'・威力'+mv.power:(mv.cat!=='変化'?'・威力可変':''))
         +(mv.acc?'・命中'+mv.acc:'')+(mv.pri?'・優先度'+(mv.pri>0?'+':'')+mv.pri:'')
         +(dmg?'<br>'+dmg:'')+'</div></button>';
     }).join('');
@@ -1146,7 +1152,7 @@ $('decideAct').onclick=()=>{
       :' <span class="small">（相手の有力手を想定した1ターン先読みでは、AIの選択よりこちらが良い）</span>')
     +'</div>'+oppLikely
     +'<h3>候補の順位と理由</h3><table><tr><th>#</th><th>行動</th><th>評価</th><th>理由</th></tr>'+top+'</table>'
-    +'<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">'
+    +'<div class="sticky-exec" style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">'
     +'<button class="primary" id="execKen">プレイヤーの選択で実行</button>'
     +(agree?'':'<button id="execMochi">AIの選択で実行</button>')
     +(!idealAgree&&actKey(G.kenAct)!==actKey(ideal.act)?'<button id="execIdeal">推奨で実行</button>':'')
@@ -1161,7 +1167,7 @@ function oppChoose(){
   const st=G.state;
   if(sideMon(st,1).hp<=0){
     const foe=sideMon(st,0);
-    const ranked=st.sides[1].mons.map((m,i)=>({i,score:matchupScore(m,foe)}))
+    const ranked=st.sides[1].mons.map((m,i)=>({i,m,score:matchupScore(m,foe)}))
       .filter(x=>x.i!==st.sides[1].active&&x.m.hp>0).sort((a,b)=>b.score-a.score);
     return {kind:'switch',to:ranked[0].i,mega:false};
   }
@@ -1222,7 +1228,7 @@ function handlePending(){
   if(st.pendingSwitch[1]&&sideMon(st,1).hp>0){
     const baton=st.pendingSwitch[1].baton;st.pendingSwitch[1]=null;
     const foe=sideMon(st,0);
-    const ranked=st.sides[1].mons.map((m,i)=>({i,score:matchupScore(m,foe)}))
+    const ranked=st.sides[1].mons.map((m,i)=>({i,m,score:matchupScore(m,foe)}))
       .filter(x=>x.i!==st.sides[1].active&&x.m.hp>0).sort((a,b)=>b.score-a.score);
     const log=[];doSwitch(st,1,ranked[0].i,log,baton);checkFaints(st,log);
     G.logLines.push(...log);renderBattle();
