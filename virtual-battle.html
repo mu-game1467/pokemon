@@ -404,6 +404,12 @@ function scoreActions(state,side){
         }else if(frac>0&&frac<foeHpFrac&&foeBest.frac>0.5&&otherMega){
           score-=0.2;reasons.push('倒し切れず大きく削られる対面では、他のメガ枠のために温存も候補');
         }else{score+=0.12;reasons.push('メガシンカで打点・耐久が上がる')}
+        // ken指摘: メガシンカで耐久が上がるなら、その後の交代での受け出しも
+        // しやすくなる。温存理由が薄い場面ではその将来価値も加点する。
+        if(bulkRatio>=1.15&&pri>=0&&!(foeKOsMe&&!iAmFaster&&pri<=0)){
+          score+=otherMega?0.03:0.07;
+          reasons.push('メガシンカしておくと耐久が上がり、後の交代での受け出しもしやすくなる');
+        }
       }
     }
     results.push({act,score,reasons});
