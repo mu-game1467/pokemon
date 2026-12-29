@@ -268,7 +268,7 @@ function makeMon(spec){
   const mon={id:spec[0],name:sp[0],types:[...sp[1]],base:[...sp[2]],icon:sp[3],
     item:spec[1],ability:spec[2],nature:spec[3],evs:[...spec[4]],moves:[...spec[5]],
     weight:sp[5]||50,megaId:spec[6]||null,mega:false,stages:[0,0,0,0,0,0,0,0],status:null,toxicTurns:0,
-    sleepTurns:0,leech:false,yawn:0,sub:0,choiceLock:null,turnsOut:0,protectChain:0,
+    sleepTurns:0,sleepAge:0,leech:false,yawn:0,sub:0,choiceLock:null,turnsOut:0,protectChain:0,
     seen:false,revealedMoves:new Set(),itemKnown:false,revealedItem:'',itemConsumed:false,abilityKnown:false,taunt:0,encore:null,lastMove:null};
   mon.stats=calcStats(mon.base,mon.evs,mon.nature);
   mon.maxhp=mon.stats[0];mon.hp=mon.maxhp;
@@ -445,7 +445,14 @@ function scoreActions(state,side){
   const s=state.sides[side],mon=s.mons[s.active];
   const fs=state.sides[1-side],foe=fs.mons[fs.active];
   const mySpe=effStat(mon,5,state),foeSpe=effStat(foe,5,state);
-  const foeBest=bestDamage(state,1-side,foe,mon);
+  // ken指摘: ねむり1ターン目は行動できない。目覚めるのは行動できなかった
+  // ターンの後なので、ねむり状態でターンを迎えた相手はこのターン動けない
+  // (ねごと・いびき持ちを除く)。積み・設置の起点として評価する。
+  const foeAsleep=foe.status==='ねむり'&&!foe.moves.some(m=>m==='ねごと'||m==='いびき');
+  const foeSleepFirst=foeAsleep&&(foe.sleepAge||0)===0;
+  const monAsleep=mon.status==='ねむり';
+  let foeBest=bestDamage(state,1-side,foe,mon);
+  if(foeAsleep)foeBest={frac:0,move:null};
   const foeKOsMe=foeBest.frac>=mon.hp/mon.maxhp;
   const iAmFaster=mySpe>foeSpe||state.trickroom>0&&mySpe<foeSpe;
   const results=[];
@@ -453,7 +460,7 @@ function scoreActions(state,side){
     let score=0;const reasons=[];
     if(act.kind==='switch'){
       const cand=s.mons[act.to];
-      const inDmg=bestDamage(state,1-side,foe,cand).frac;
+      const inDmg=foeAsleep?0:bestDamage(state,1-side,foe,cand).frac;
       const outDmg=bestDamage(state,side,cand,foe).frac;
       const curIn=foeBest.frac,curOut=bestDamage(state,side,mon,foe).frac;
       score=(outDmg-inDmg)-(curOut-curIn);
@@ -469,6 +476,7 @@ function scoreActions(state,side){
       if(outDmg>curOut+0.15)reasons.push(cand.name+'の方が相手に打点がある');
       if(mon.stages.some((v,i)=>i>0&&v>0)){score-=0.25;reasons.push('積みが消える')}
       score-=0.08; // 交代コスト
+      if(monAsleep){score+=0.35;reasons.push('ねむり中はこのターン行動できないので交代も候補')}
       if(!reasons.length)reasons.push('対面を変える');
     }else{
       const mv=moveData(act.move);
@@ -527,7 +535,9 @@ function scoreActions(state,side){
         if(SETUP[act.move]){
           const safe=foeBest.frac<0.35||s.reflect>0||s.light>0||s.aurora>0||mon.item==='きあいのタスキ'&&mon.hp>=mon.maxhp;
           score+=safe?0.55:0.12;
-          reasons.push(safe?'相手の打点が低く、積む余裕がある':'積む間に大きく削られる');
+          if(foeSleepFirst){score+=0.35;reasons.push('相手はねむり1ターン目でこのターンは行動できないので、積む起点にできる')}
+          else if(foeAsleep){score+=0.3;reasons.push('相手はねむりでこのターンは行動できないので、積む起点にできる')}
+          else reasons.push(safe?'相手の打点が低く、積む余裕がある':'積む間に大きく削られる');
           if(foeKOsMe&&!iAmFaster){score-=0.5;reasons.push('積む前に倒される')}
           if(mon.stages[1]+mon.stages[3]>=4){score-=0.3;reasons.push('すでに十分積んでいる')}
         }else if(RECOVERY.has(act.move)){
@@ -537,8 +547,8 @@ function scoreActions(state,side){
           if(foeKOsMe&&!iAmFaster)score-=0.4;
         }else if(HAZARDS[act.move]){
           const already=act.move==='ステルスロック'?fs.rocks:act.move==='まきびし'?fs.spikes>=3:act.move==='どくびし'?fs.tspikes>=2:fs.web;
-          score+=already?-0.5:(state.turn<=2?0.5:0.32);
-          reasons.push(already?'すでに設置済み':'設置で後続を削れる');
+          score+=already?-0.5:(state.turn<=2?0.5:0.32)+(foeAsleep&&!already?0.25:0);
+          reasons.push(already?'すでに設置済み':foeSleepFirst?'相手はねむり1ターン目で行動できない間に設置できる':'設置で後続を削れる');
         }else if(SCREENS[act.move]){
           score+=s[SCREENS[act.move]]>0?-0.4:0.42;
           reasons.push('壁で後続の起点を作れる');
@@ -594,6 +604,11 @@ function scoreActions(state,side){
         }
       }
     }
+    if(act.kind==='move'&&monAsleep&&act.move!=='ねごと'&&act.move!=='いびき'){
+      score-=1.4;reasons.push('ねむり中はこのターン行動できない（ねごと・いびき以外）');
+    }
+    if(act.kind==='move'&&foeSleepFirst&&moveData(act.move).cat!=='変化'&&!reasons.some(r=>r.includes('ねむり1ターン目')))
+      reasons.push('相手はねむり1ターン目で反撃できない');
     results.push({act,score,reasons});
   }
   results.sort((a,b)=>b.score-a.score);
@@ -659,7 +674,7 @@ function applyStatus(st,side,mon,status,log){
   if(st.terrain==='ミスト'&&grounded(mon))return false;
   if(mon.ability==='リーフガード'&&st.weather==='はれ')return false;
   mon.status=status;mon.toxicTurns=0;
-  if(status==='ねむり')mon.sleepTurns=1+Math.floor(rnd()*3);
+  if(status==='ねむり'){mon.sleepTurns=1+Math.floor(rnd()*3);mon.sleepAge=0}
   log.push(mon.name+'は'+status+'状態になった');
   if(mon.item==='ラムのみ'||(mon.item==='カゴのみ'&&status==='ねむり')){
     mon.status=null;log.push(mon.name+'は'+mon.item+'で回復した');revealItem(mon,true);
@@ -750,7 +765,7 @@ function executeMove(st,side,act,foeAct,log,det=false){
   if(mon.item.startsWith('こだわり'))mon.choiceLock=act.move;
   // 行動不能チェック
   if(mon.status==='ねむり'&&act.move!=='ねごと'&&act.move!=='いびき'){
-    mon.sleepTurns--;log.push(mon.name+'は眠っている');
+    mon.sleepTurns--;mon.sleepAge=(mon.sleepAge||0)+1;log.push(mon.name+'は眠っている');
     if(mon.sleepTurns<=0){mon.status=null;log.push(mon.name+'は目を覚ました')}
     return;
   }
