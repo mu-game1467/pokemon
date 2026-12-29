@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>仮想対戦トレーナー（アイコン版） | AIと一緒に選出・行動を考える</title>
-<meta name="virtual-battle-build" content="hpbar-footer-exec-unseen-logtoggle-chipcolor-aifit-2026-12-29">
+<meta name="virtual-battle-build" content="hpbar-footer-exec-unseen-logtoggle-chipcolor-aifit2-2026-12-29">
 <style>
 *{box-sizing:border-box} body{font-family:"Hiragino Sans","Noto Sans JP",sans-serif;background:#141c2a;color:#eef2f8;margin:0;padding:5px 7px;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
 .ttl{font-size:14px;white-space:nowrap}
@@ -134,16 +134,32 @@ body.playing details{display:none}
 .team-panel .chip.unknown{background:#333842;color:#9aa3ad;filter:grayscale(1);border:1px dashed #6b7280}
 .team-panel .chip.faint{background:#5a2326;color:#ffb3b3;outline:2px solid #e05252;opacity:.9}
 .team-panel .chip.faint img{filter:grayscale(.7)}
-/* AI panel fits without scrolling: compact table, collapsed guide, slim opponent team */
-.ai-panel{overflow:hidden}
-#mochiPanel{font-size:12px;line-height:1.45}
-#mochiPanel td,#mochiPanel th{padding:2px 4px;font-size:11.5px;line-height:1.35}
-#mochiPanel h3{margin:5px 0 2px}
-.ai-guide{flex:none;margin-top:4px;font-size:11.5px;color:#c6d4e8}
+/* AI panel fits without scrolling: top-3 candidates only (4-5 folded),
+   no trailing explainer, compact rows, slim opponent team */
+.ai-panel{overflow:hidden;padding:5px 7px}
+.ai-panel h2{font-size:12px;margin:0 0 2px}
+#mochiPanel{font-size:11.5px;line-height:1.35}
+#mochiPanel .small{font-size:11px;line-height:1.35}
+#mochiPanel table{table-layout:fixed}
+#mochiPanel th:nth-child(1){width:22px}
+#mochiPanel th:nth-child(2){width:34%}
+#mochiPanel th:nth-child(3){width:40px}
+#mochiPanel td,#mochiPanel th{padding:2px 4px;font-size:11px;line-height:1.3;overflow-wrap:anywhere}
+#mochiPanel h3{margin:4px 0 1px;font-size:11.5px}
+.cand-more{margin:1px 0 0}
+.cand-more summary{font-size:11px;color:#9db4d0}
+.ai-guide{flex:none;margin-top:3px;font-size:11px;color:#c6d4e8}
 .ai-guide ul{margin:2px 0;padding-left:16px}
-.col>.opp-team-panel{flex:none}
-.opp-team-panel .chips{grid-auto-rows:62px}
-.opp-team-panel .chip img{width:34px;height:34px}
+.col>.opp-team-panel{flex:none;padding:5px 7px}
+.opp-team-panel h2{font-size:12px;margin:0 0 2px}
+.opp-team-panel .chips{grid-auto-rows:52px}
+.opp-team-panel .chip img{width:30px;height:30px}
+@media(max-height:800px){
+#mochiPanel{font-size:11px;line-height:1.3}
+#mochiPanel td,#mochiPanel th{padding:1px 3px;font-size:10.5px}
+.opp-team-panel .chips{grid-auto-rows:46px}
+.opp-team-panel .chip img{width:26px;height:26px}
+}
 </style></head><body><div class="wrap">
 <div class="bar">
 <b class="ttl">仮想対戦</b><span class="build">アイコン版・HPバー/フッタ実行版</span><button id="barToggle" type="button">設定</button>
@@ -1316,22 +1332,26 @@ function decideAction(){
   const idealLabel=actionLabel(st,0,ideal.act);
   const agree=actKey(G.kenAct)===actKey(mochi.act);
   const idealAgree=actKey(mochi.act)===actKey(ideal.act);
-  const top=G.mochiRanked.slice(0,5).map((r,i)=>
+  const candRow=(r,i)=>
     '<tr><td>'+(i+1)+'</td><td>'+esc(actionLabel(st,0,r.act))+'</td><td>'+r.score.toFixed(2)
-    +'</td><td>'+esc(r.reasons.join('。'))+'</td></tr>').join('');
+    +'</td><td>'+esc(r.reasons.slice(0,2).join('。'))+'</td></tr>';
+  const top=G.mochiRanked.slice(0,3).map(candRow).join('');
+  const rest=G.mochiRanked.slice(3,5).map((r,i)=>candRow(r,i+3)).join('');
+  const candMore=rest
+    ?'<details class="cand-more"><summary>候補4〜5位</summary><table>'+rest+'</table></details>':'';
   const oppLikely=G.ideal.oppLikely&&G.ideal.oppLikely.length
-    ?'<div class="small">相手の有力手の想定: '+G.ideal.oppLikely.map(o=>esc(actionLabel(st,1,o.act))).join(' / ')+'</div>':'';
+    ?'<div class="small">相手の有力手: '+G.ideal.oppLikely.map(o=>esc(actionLabel(st,1,o.act))).join(' / ')+'</div>':'';
   $('mochiPanel').innerHTML=
-    '<div>プレイヤーの選択: <b>'+esc(kenLabel)+'</b></div>'
-    +'<div style="margin-top:6px">AIの選択: <b class="good">'+esc(mochiLabel)+'</b>'
-    +(agree?' <span class="gold">（プレイヤーと一致）</span>':'')+'</div>'
-    +'<div class="small">'+esc(mochi.reasons.join('。'))+'</div>'
-    +'<div style="margin-top:8px">実際にどうすべきか: <b class="gold">'+esc(idealLabel)+'</b>'
-    +(idealAgree?' <span class="small">（AIの選択と同じ。相手の有力手を想定してもこれが最善）</span>'
-      :' <span class="small">（相手の有力手を想定した1ターン先読みでは、AIの選択よりこちらが良い）</span>')
+    '<div>プレイヤー: <b>'+esc(kenLabel)+'</b></div>'
+    +'<div style="margin-top:3px">AIの選択: <b class="good">'+esc(mochiLabel)+'</b>'
+    +(agree?' <span class="gold">（一致）</span>':'')+'</div>'
+    +'<div class="small">'+esc(mochi.reasons.slice(0,3).join('。'))+'</div>'
+    +'<div style="margin-top:4px">実際にどうすべきか: <b class="gold">'+esc(idealLabel)+'</b>'
+    +(idealAgree?' <span class="small">（AIと同じ）</span>'
+      :' <span class="small">（1ターン先読みではこちら）</span>')
     +'</div>'+oppLikely
-    +'<h3>候補の順位と理由</h3><table><tr><th>#</th><th>行動</th><th>評価</th><th>理由</th></tr>'+top+'</table>'
-    +'<div class="small" style="margin-top:6px">実行ボタンはフッタにあるよ。どれで実行したかは振り返りに残る。まずは自分の読みを試すのがおすすめ。</div>';
+    +'<h3>候補の順位と理由（実行はフッタから）</h3><table><tr><th>#</th><th>行動</th><th>評価</th><th>理由</th></tr>'+top+'</table>'
+    +candMore;
   $('battleFooter').innerHTML='<button class="primary" id="execKen">プレイヤーの選択で実行</button>'
     +(agree?'':'<button id="execMochi">AIの選択で実行</button>')
     +(!idealAgree&&actKey(G.kenAct)!==actKey(ideal.act)?'<button id="execIdeal">推奨で実行</button>':'');
