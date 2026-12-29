@@ -42,9 +42,10 @@ label{font-size:12px;color:#c6d4e8}
 .chip.active{outline:2px solid #ffd54f}.chip.faint{opacity:.4;text-decoration:line-through}
 .acts{display:grid;grid-template-columns:1fr 1fr;gap:4px}
 .acts.switches{grid-template-columns:repeat(5,1fr)}
-.act{background:#263650;border:2px solid #3a4f73;border-radius:9px;padding:7px 4px;cursor:pointer;text-align:center;color:#eef2f8;font-size:14px;width:100%;min-height:38px}
+.act{background:#263650;border:2px solid #3a4f73;border-radius:9px;padding:7px 4px;cursor:pointer;text-align:center;color:#eef2f8;font-size:14px;width:100%;min-height:38px;overflow:hidden;line-height:1.2}
+.acts.switches .act{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:4px}
 .act img{width:40px;height:40px;image-rendering:pixelated;display:block;margin:0 auto;pointer-events:none}
-.hpmini{height:5px;background:#222;border-radius:3px;overflow:hidden;margin-top:2px}.hpmini i{display:block;height:100%;background:#4caf50}
+.hpmini{display:block;width:100%;height:5px;flex:none;background:#222;border-radius:3px;overflow:hidden;margin:0}.hpmini i{display:block;height:100%;background:#4caf50}.hpmini.mid i{background:#ffc107}.hpmini.low i{background:#f44336}
 .act:hover{border-color:#7ea2d4}.act.sel{border-color:#ffd54f;background:#31476b}
 .act .meta{font-size:11px;color:#b9cbe4;line-height:1.4}
 .act:disabled{opacity:.4;cursor:default}
@@ -92,7 +93,25 @@ body.playing details{display:none}
 #preview .team6{flex:1;grid-template-rows:repeat(2,minmax(56px,1fr))}
 #preview .card{min-height:0}
 #preview .card img{width:clamp(44px,9vh,76px);height:clamp(44px,9vh,76px)}
-@media(max-width:860px){.grid3{grid-auto-rows:auto}.col{overflow:visible}#preview .team6{grid-template-rows:none}}
+.fill-panel{display:flex;flex-direction:column}
+.guide{flex:1 1 auto;min-height:132px;margin-top:8px;background:#263650;border:1px solid #31476b;border-radius:8px;padding:8px 11px;display:flex;flex-direction:column;justify-content:space-evenly;font-size:12.5px;line-height:1.55;color:#c6d4e8}
+.guide h3{margin:0;color:#ffd54f}
+.guide ul{margin:2px 0;padding-left:18px}.guide li{margin:3px 0}
+.sel-slots{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0}
+.slot{background:#263650;border:1px dashed #43597c;border-radius:8px;min-height:86px;padding:5px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-align:center;color:#9db4d0}
+.slot.filled{border-style:solid;border-color:#ffd54f;color:#eef2f8;background:#31476b}
+.slot img{width:52px;height:52px;image-rendering:pixelated;pointer-events:none}
+.slot .role{font-size:11px;color:#ffd54f;font-weight:bold}.slot .nm2{font-size:12px;font-weight:bold;line-height:1.25}
+#preview .center-panel{font-size:14px}
+#preview .center-panel td,#preview .center-panel th{padding:5px 6px}
+#mochiPanel{flex:none}
+#mochiPanel td,#mochiPanel th{padding:5px 6px}
+.log{font-size:13px;line-height:1.65}
+.log>div{padding:2px 0;border-bottom:1px solid rgba(49,71,107,.45)}
+.status-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}
+.status-box{background:#1e2a3f;border-radius:7px;padding:6px 8px;min-height:54px}
+.status-box b{color:#ffd54f;display:block;margin-bottom:2px}
+@media(max-width:860px){.grid3{grid-auto-rows:auto}.col{overflow:visible}#preview .team6{grid-template-rows:none}.guide{min-height:0}}
 </style></head><body><div class="wrap">
 <div class="bar">
 <b class="ttl">仮想対戦</b><span class="build">アイコン版</span><button id="barToggle" type="button">設定</button>
@@ -110,10 +129,15 @@ body.playing details{display:none}
 <div class="sticky-actions"><button class="primary" id="decideSel" disabled>この3体で選出を決定して、AIの選出を見る</button></div>
 <div class="grid3">
 <div class="panel"><h2 id="ownTitle">自分</h2><div class="team6" id="own6"></div></div>
-<div class="panel"><h2>選出の考え方</h2>
+<div class="panel center-panel"><h2>選出の考え方</h2>
 <div class="small">決めたらAIの選出・理由・警戒すべき相手を開示するよ。</div>
 <h3>プレイヤーの選出</h3><div id="kenSel" style="margin-top:8px">未選択（3体クリック）</div>
-<div id="mochiSel"></div></div>
+<div id="mochiSel"></div>
+<div class="guide"><h3>選出チェック</h3><ul>
+<li><b>先発</b>: 相手の先発候補に上から圧力をかけられるか、交代で不利対面を作らないか。</li>
+<li><b>後発2体</b>: 先発が苦手な相手への回答と、終盤に全抜き／詰め切る勝ち筋があるか。</li>
+<li><b>警戒</b>: 相手の6体の中で、選出した3体全員が苦手なポケモンが残っていないか。</li>
+</ul><div>決定するとAIの選出・役割・警戒すべき相手と相性表を開示するよ。相性表はプラスほど有利な対面で、行ごとに「誰で受けるか／誰で倒すか」を比べると違いが見えやすい。</div></div></div>
 <div class="panel"><h2 id="oppTitle">相手</h2><div class="team6" id="opp6"></div></div>
 </div></div>
 
@@ -129,10 +153,15 @@ body.playing details{display:none}
 </div>
 <div class="col">
 <div class="field" id="field"></div>
-<div class="panel fill-panel log-panel"><h2>対戦ログ</h2><div class="log" id="log"></div></div>
+<div class="panel fill-panel log-panel"><h2>対戦ログ</h2><div class="log" id="log"></div><div class="guide" id="logSummary"><h3>現在の状況</h3><div>対戦開始後に場の効果・残り・HPを表示するよ。</div></div></div>
 </div>
 <div class="col">
-<div class="panel fill-panel"><h2>AIの考え</h2><div id="mochiPanel"><span class="small">プレイヤーが行動を決めると、ここにAIの選択・候補の順位と理由、「実際にどうすべきか」を出すよ。</span></div></div>
+<div class="panel fill-panel"><h2>AIの考え</h2><div id="mochiPanel"><span class="small">プレイヤーが行動を決めると、ここにAIの選択・候補の順位と理由、「実際にどうすべきか」を出すよ。</span></div>
+<div class="guide"><h3>判断の見方</h3><ul>
+<li><b>AIの選択</b>: 与ダメージ・先に倒される危険・先制技・積みの安全・交代の対面改善を点数化した1位。</li>
+<li><b>実際にどうすべきか</b>: 相手の有力手3つを想定した1ターン先読み。AIと違う時は、相手の手への備えが理由になることが多い。</li>
+<li><b>候補表</b>: 点差が小さい手は読み次第。理由欄で「倒せる／耐える／温存」のどれを重視したか比べよう。</li>
+</ul><div>技名や交代先アイコンにマウスを乗せると、ダメージ目安・持ち物・配分などの詳細が出るよ。</div></div></div>
 <div class="panel"><h2>相手チーム（判明情報）</h2><div id="oppTeam"></div></div>
 </div>
 </div></div>
@@ -954,7 +983,7 @@ function clearStaleInfo(){
   // 前の選出・AIの考え・選んだ技・対戦ログ・振り返りを残さない
   $('mochiSel').innerHTML='';$('mochiPanel').innerHTML='';
   $('actionArea').innerHTML='';$('megaArea').innerHTML='';
-  $('field').innerHTML='';$('log').innerHTML='';
+  $('field').innerHTML='';$('log').innerHTML='';$('logSummary').innerHTML='<h3>現在の状況</h3><div>対戦開始後に場の効果・残り・HPを表示するよ。</div>';
   $('ownTeam').innerHTML='';$('oppTeam').innerHTML='';
   $('own6').innerHTML='';$('opp6').innerHTML='';
   $('reviewBody').innerHTML='';$('exportText').value='';
@@ -1047,9 +1076,16 @@ function renderPreview(){
     };
     c.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();c.onclick()}};
   });
-  $('kenSel').innerHTML=G.kenSel.length
-    ?G.kenSel.map((i,k)=>(k===0?'先発: ':'')+esc(DATA.species[G.own.m[i][0]][0])).join(' → ')
-    :'未選択（3体クリック）';
+  const roles=['先発','後発1','後発2'];
+  $('kenSel').innerHTML='<div class="sel-slots">'+roles.map((role,k)=>{
+    const i=G.kenSel[k];
+    if(i===undefined)return '<div class="slot"><span class="role">'+role+'</span><span>未選択</span></div>';
+    const sp=DATA.species[G.own.m[i][0]];
+    return '<div class="slot filled"><span class="role">'+role+'</span><img src="'+esc(sp[3])+'" alt="'+esc(sp[0])+'"><span class="nm2">'+esc(sp[0])+'</span></div>';
+  }).join('')+'</div>'
+    +(G.kenSel.length
+      ?G.kenSel.map((i,k)=>(k===0?'先発: ':'')+esc(DATA.species[G.own.m[i][0]][0])).join(' → ')
+      :'未選択（3体クリック）');
   $('decideSel').disabled=G.kenSel.length!==3;
 }
 $('decideSel').onclick=()=>{
@@ -1142,6 +1178,14 @@ function renderBattle(){
   $('oppTeam').innerHTML=teamChips(1,$('revealOpp').checked);
   $('log').innerHTML=G.logLines.map(l=>l.startsWith('―')?'<div class="turn">'+esc(l)+'</div>':'<div>'+esc(l)+'</div>').join('');
   $('log').scrollTop=$('log').scrollHeight;
+  const remain=side=>st.sides[side].mons.filter(m=>m.hp>0).length;
+  const activeInfo=m=>esc(m.name)+' HP '+Math.max(0,m.hp)+' / '+m.maxhp+(m.status?'・'+esc(m.status):'');
+  $('logSummary').innerHTML='<h3>現在の状況</h3><div class="status-grid">'
+    +'<div class="status-box"><b>ターン'+st.turn+'・場</b>'+esc(fieldInfo())+'</div>'
+    +'<div class="status-box"><b>残り</b>自分 '+remain(0)+'体 ／ 相手 '+remain(1)+'体</div>'
+    +'<div class="status-box"><b>自分の場</b>'+activeInfo(me)+'</div>'
+    +'<div class="status-box"><b>相手の場</b>'+activeInfo(foe)+'</div></div>'
+    +'<div>ログは新しい行が下に増えるよ。場の効果と残りHPを見ながら、温存すべきポケモンと詰めの順番を考えよう。</div>';
 }
 function beginTurn(){
   const st=G.state;
@@ -1164,7 +1208,7 @@ function renderActions(){
       i===st.sides[0].active||m.hp<=0?'':
       '<button class="act" data-kind="switch" data-to="'+i+'"'+tipAttr(monTip(m,0,true))+'>'
       +'<img src="'+esc(m.icon)+'" alt="'+esc(m.name)+'">'
-      +'<span class="hpmini"><i style="width:'+Math.max(0,m.hp/m.maxhp*100)+'%"></i></span></button>'
+      +'<span class="hpmini '+(m.hp/m.maxhp<=0.25?'low':m.hp/m.maxhp<=0.5?'mid':'')+'"><i style="width:'+Math.max(0,m.hp/m.maxhp*100)+'%"></i></span></button>'
     ).join('')+'</div>';
     $('megaArea').innerHTML='';
   }else{
@@ -1186,7 +1230,7 @@ function renderActions(){
       i===st.sides[0].active||m.hp<=0?'':
       '<button class="act" data-kind="switch" data-to="'+i+'"'+tipAttr(m.name+'に交代\n'+monTip(m,0,true))+'>'
       +'<img src="'+esc(m.icon)+'" alt="'+esc(m.name)+'">'
-      +'<span class="hpmini"><i style="width:'+Math.max(0,m.hp/m.maxhp*100)+'%"></i></span></button>'
+      +'<span class="hpmini '+(m.hp/m.maxhp<=0.25?'low':m.hp/m.maxhp<=0.5?'mid':'')+'"><i style="width:'+Math.max(0,m.hp/m.maxhp*100)+'%"></i></span></button>'
     ).join('');
     area.innerHTML='<div class="acts">'+moveBtns+'</div><h3>交代</h3><div class="acts switches">'+switchBtns+'</div>';
     $('megaArea').innerHTML=(me.megaId&&!me.mega&&!st.sides[0].megaUsed)
