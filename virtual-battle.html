@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>仮想対戦トレーナー（アイコン版） | AIと一緒に選出・行動を考える</title>
-<meta name="virtual-battle-build" content="hpbar-footer-exec-2026-12-29">
+<meta name="virtual-battle-build" content="hpbar-footer-exec-unseen-2026-12-29">
 <style>
 *{box-sizing:border-box} body{font-family:"Hiragino Sans","Noto Sans JP",sans-serif;background:#141c2a;color:#eef2f8;margin:0;padding:5px 7px;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
 .ttl{font-size:14px;white-space:nowrap}
@@ -228,7 +228,7 @@ function makeMon(spec){
     item:spec[1],ability:spec[2],nature:spec[3],evs:[...spec[4]],moves:[...spec[5]],
     weight:sp[5]||50,megaId:spec[6]||null,mega:false,stages:[0,0,0,0,0,0,0,0],status:null,toxicTurns:0,
     sleepTurns:0,leech:false,yawn:0,sub:0,choiceLock:null,turnsOut:0,protectChain:0,
-    revealedMoves:new Set(),itemKnown:false,abilityKnown:false,taunt:0,encore:null,lastMove:null};
+    seen:false,revealedMoves:new Set(),itemKnown:false,abilityKnown:false,taunt:0,encore:null,lastMove:null};
   mon.stats=calcStats(mon.base,mon.evs,mon.nature);
   mon.maxhp=mon.stats[0];mon.hp=mon.maxhp;
   return mon;
@@ -621,6 +621,7 @@ function applyStatus(st,side,mon,status,log){
 }
 function onEnter(st,side,log,initial=false){
   const s=st.sides[side],mon=s.mons[s.active],foe=sideMon(st,1-side);
+  mon.seen=true;
   mon.turnsOut=0;mon.choiceLock=null;mon.protectChain=0;mon.taunt=0;mon.encore=null;mon.destinyBond=false;
   if(!initial){
     if(s.rocks&&mon.ability!=='マジックガード'){
@@ -1160,12 +1161,13 @@ function hpBar(mon){
 }
 function teamChips(side,reveal){
   const s=G.state.sides[side];
-  return '<div class="chips">'+s.mons.map((m,i)=>
-    '<div class="chip'+(i===s.active?' active':'')+(m.hp<=0?' faint':'')+'" tabindex="0"'
+  return '<div class="chips">'+s.mons.map((m,i)=>{
+    if(side===1&&!m.seen)return '<div class="chip unknown" tabindex="0"'+tipAttr('まだ場に出ていない相手ポケモン')+'><span style="font-size:30px;line-height:44px">？</span>未登場</div>';
+    return '<div class="chip'+(i===s.active?' active':'')+(m.hp<=0?' faint':'')+'" tabindex="0"'
     +tipAttr(monTip(m,side,reveal))+'>'
     +'<img src="'+esc(m.icon)+'" alt="'+esc(m.name)+'">'
-    +Math.max(0,m.hp)+'/'+m.maxhp+'</div>'
-  ).join('')+'</div>';
+    +Math.max(0,m.hp)+'/'+m.maxhp+'</div>';
+  }).join('')+'</div>';
 }
 function fieldInfo(){
   const st=G.state,parts=[];
