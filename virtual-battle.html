@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>仮想対戦トレーナー（アイコン版） | AIと一緒に選出・行動を考える</title>
-<meta name="virtual-battle-build" content="icon-hover-layout-2026-12-29">
+<meta name="virtual-battle-build" content="hpbar-contained-2026-12-29">
 <style>
 *{box-sizing:border-box} body{font-family:"Hiragino Sans","Noto Sans JP",sans-serif;background:#141c2a;color:#eef2f8;margin:0;padding:5px 7px;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
 .ttl{font-size:14px;white-space:nowrap}
@@ -41,11 +41,11 @@ label{font-size:12px;color:#c6d4e8}
 .chip img{width:34px;height:34px;image-rendering:pixelated;display:block;margin:0 auto;pointer-events:none}
 .chip.active{outline:2px solid #ffd54f}.chip.faint{opacity:.4;text-decoration:line-through}
 .acts{display:grid;grid-template-columns:1fr 1fr;gap:4px}
-.acts.switches{grid-template-columns:repeat(5,1fr)}
+.acts.switches{grid-template-columns:repeat(5,minmax(0,1fr))}
 .act{background:#263650;border:2px solid #3a4f73;border-radius:9px;padding:7px 4px;cursor:pointer;text-align:center;color:#eef2f8;font-size:14px;width:100%;min-height:38px;overflow:hidden;line-height:1.2}
-.acts.switches .act{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:4px}
+.acts.switches .act{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:4px;min-width:0;max-width:100%}
 .act img{width:40px;height:40px;image-rendering:pixelated;display:block;margin:0 auto;pointer-events:none}
-.hpmini{display:block;width:100%;height:5px;flex:none;background:#222;border-radius:3px;overflow:hidden;margin:0}.hpmini i{display:block;height:100%;background:#4caf50}.hpmini.mid i{background:#ffc107}.hpmini.low i{background:#f44336}
+.hpmini{position:relative;display:block;width:100%;max-width:72px;height:5px;min-height:5px;max-height:5px;flex:0 0 5px;background:#222;border-radius:3px;overflow:hidden;margin:0}.hpmini i{position:absolute;left:0;top:0;display:block;height:5px;max-height:5px;background:#4caf50}.hpmini.mid i{background:#ffc107}.hpmini.low i{background:#f44336}
 .act:hover{border-color:#7ea2d4}.act.sel{border-color:#ffd54f;background:#31476b}
 .act .meta{font-size:11px;color:#b9cbe4;line-height:1.4}
 .act:disabled{opacity:.4;cursor:default}
@@ -112,9 +112,20 @@ body.playing details{display:none}
 .status-box{background:#1e2a3f;border-radius:7px;padding:6px 8px;min-height:54px}
 .status-box b{color:#ffd54f;display:block;margin-bottom:2px}
 @media(max-width:860px){.grid3{grid-auto-rows:auto}.col{overflow:visible}#preview .team6{grid-template-rows:none}.guide{min-height:0}}
+/* HP bar containment + reduce bottom blank in log/team panels */
+.act img{max-width:100%}
+.col>.team-panel{flex:1;min-height:0;display:flex;flex-direction:column}
+.team-panel #ownTeam,.team-panel #oppTeam{flex:1;min-height:0;display:flex}
+.team-panel .chips{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:1fr;gap:5px;width:100%}
+.team-panel .chip{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;padding:4px 2px;font-size:12px}
+.team-panel .chip img{width:44px;height:44px;max-width:100%}
+.log-panel .guide{flex:none;min-height:0;margin-top:6px}
+.log-panel .log{flex:1 1 auto}
+.status-box{min-height:64px;display:flex;flex-direction:column;justify-content:center}
+.guide{min-height:0}
 </style></head><body><div class="wrap">
 <div class="bar">
-<b class="ttl">仮想対戦</b><span class="build">アイコン版</span><button id="barToggle" type="button">設定</button>
+<b class="ttl">仮想対戦</b><span class="build">アイコン版・HPバー修正版</span><button id="barToggle" type="button">設定</button>
 <label class="setting">自分 <input type="text" id="partySearch" placeholder="絞り込み"></label>
 <select class="setting" id="partySel"></select>
 <button class="setting" id="partyRandom">ランダム</button>
@@ -149,7 +160,7 @@ body.playing details{display:none}
 <div class="panel"><h2>プレイヤーの行動</h2><div id="actionArea" style="margin-top:8px"></div>
 <div id="megaArea" style="margin-top:8px"></div>
 <div class="small" style="margin-top:4px">技・アイコンにマウスを乗せると詳細（ダメージ目安は概算）。</div></div>
-<div class="panel"><h2>自分のチーム</h2><div id="ownTeam"></div></div>
+<div class="panel team-panel"><h2>自分のチーム</h2><div id="ownTeam"></div></div>
 </div>
 <div class="col">
 <div class="field" id="field"></div>
@@ -162,7 +173,7 @@ body.playing details{display:none}
 <li><b>実際にどうすべきか</b>: 相手の有力手3つを想定した1ターン先読み。AIと違う時は、相手の手への備えが理由になることが多い。</li>
 <li><b>候補表</b>: 点差が小さい手は読み次第。理由欄で「倒せる／耐える／温存」のどれを重視したか比べよう。</li>
 </ul><div>技名や交代先アイコンにマウスを乗せると、ダメージ目安・持ち物・配分などの詳細が出るよ。</div></div></div>
-<div class="panel"><h2>相手チーム（判明情報）</h2><div id="oppTeam"></div></div>
+<div class="panel team-panel"><h2>相手チーム（判明情報）</h2><div id="oppTeam"></div></div>
 </div>
 </div></div>
 
