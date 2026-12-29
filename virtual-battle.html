@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>仮想対戦トレーナー（アイコン版） | AIと一緒に選出・行動を考える</title>
-<meta name="virtual-battle-build" content="hpbar-footer-exec-unseen-2026-12-29">
+<meta name="virtual-battle-build" content="hpbar-footer-exec-unseen-logtoggle-2026-12-29">
 <style>
 *{box-sizing:border-box} body{font-family:"Hiragino Sans","Noto Sans JP",sans-serif;background:#141c2a;color:#eef2f8;margin:0;padding:5px 7px;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
 .ttl{font-size:14px;white-space:nowrap}
@@ -123,6 +123,13 @@ body.playing details{display:none}
 .log-panel .log{flex:1 1 auto}
 .status-box{min-height:64px;display:flex;flex-direction:column;justify-content:center}
 .guide{min-height:0}
+/* Battle log is hidden until the ログ button is pressed */
+.log-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.log-head h2{margin:0}
+#logBody{flex:1;min-height:0;display:flex;flex-direction:column}
+.log-panel.closed{flex:none}
+.log-panel.closed #logBody{display:none}
+.col>.field{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:space-evenly}
 </style></head><body><div class="wrap">
 <div class="bar">
 <b class="ttl">仮想対戦</b><span class="build">アイコン版・HPバー/フッタ実行版</span><button id="barToggle" type="button">設定</button>
@@ -164,7 +171,7 @@ body.playing details{display:none}
 </div>
 <div class="col">
 <div class="field" id="field"></div>
-<div class="panel fill-panel log-panel"><h2>対戦ログ</h2><div class="log" id="log"></div><div class="guide" id="logSummary"><h3>現在の状況</h3><div>対戦開始後に場の効果・残り・HPを表示するよ。</div></div></div>
+<div class="panel fill-panel log-panel closed" id="logPanel"><div class="log-head"><h2>対戦ログ</h2><button id="logToggle" type="button">ログ</button></div><div id="logBody"><div class="log" id="log"></div><div class="guide" id="logSummary"><h3>現在の状況</h3><div>対戦開始後に場の効果・残り・HPを表示するよ。</div></div></div></div>
 </div>
 <div class="col">
 <div class="panel fill-panel"><h2>AIの考え</h2><div id="mochiPanel"><span class="small">プレイヤーが行動を決めると、ここにAIの選択・候補の順位と理由、「実際にどうすべきか」を出すよ。</span></div>
@@ -1446,5 +1453,12 @@ $('copyBtn').onclick=()=>{$('exportText').select();navigator.clipboard&&navigato
   $('copyBtn').textContent='コピーしたよ';setTimeout(()=>$('copyBtn').textContent='コピー',1500)};
 $('rematchBtn').onclick=()=>startPreview();
 $('newOppBtn').onclick=()=>{$('oppSel').selectedIndex=Math.floor(Math.random()*DATA.opponents.length);startPreview()};
+$('logPanel').classList.add('closed');
+$('logToggle').onclick=()=>{
+  const panel=$('logPanel');panel.classList.toggle('closed');
+  const open=!panel.classList.contains('closed');
+  $('logToggle').textContent=open?'ログを閉じる':'ログ';
+  if(open)$('log').scrollTop=$('log').scrollHeight;
+};
 initSelectors();initTooltip();
 </script></body></html>
