@@ -4,7 +4,7 @@
 <meta name="robots" content="noindex, nofollow">
 <title>仮想対戦トレーナー | AIと一緒に選出・行動を考える</title>
 <style>
-*{box-sizing:border-box} body{font-family:"Hiragino Sans","Noto Sans JP",sans-serif;background:#141c2a;color:#eef2f8;margin:0;padding:14px 18px 40px}
+*{box-sizing:border-box} body{font-family:"Hiragino Sans","Noto Sans JP",sans-serif;background:#141c2a;color:#eef2f8;margin:0;padding:14px 18px 128px}
 h1{font-size:20px;margin:4px 0} .sub{color:#9db4d0;font-size:13px;line-height:1.6}
 .wrap{max-width:1500px;margin:0 auto}
 .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:#1e2a3f;border-radius:12px;padding:10px 12px;margin:10px 0}
@@ -48,9 +48,11 @@ textarea{width:100%;background:#0f1726;color:#dfe9f7;border:1px solid #3a4f73;bo
 .hidden{display:none}.phase{font-size:17px;font-weight:bold;color:#ffd54f}
 .kbd{background:#0f1726;border-radius:5px;padding:0 6px;font-size:12px}
 
-.sticky-actions{position:sticky;top:8px;z-index:20;background:rgba(20,28,42,.98);padding:8px;border-radius:11px;box-shadow:0 4px 18px rgba(0,0,0,.45);max-width:760px;margin:10px auto}
+html{scroll-padding-bottom:128px}
+#preview,#battle{padding-bottom:96px}
+.sticky-actions{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom));z-index:50;background:rgba(20,28,42,.98);padding:8px;border-radius:11px;box-shadow:0 4px 18px rgba(0,0,0,.45);width:min(760px,calc(100vw - 24px));margin:0}
 .sticky-actions button{width:100%;padding:12px 16px;font-size:16px}
-.sticky-exec{position:sticky;bottom:8px;z-index:5;background:rgba(20,28,42,.96);padding:8px;border-radius:11px;box-shadow:0 4px 18px rgba(0,0,0,.45)}
+.sticky-exec{position:sticky;bottom:96px;z-index:5;background:rgba(20,28,42,.96);padding:8px;border-radius:11px;box-shadow:0 4px 18px rgba(0,0,0,.45)}
 @media(max-height:900px){.card{min-height:88px;padding:7px 9px}.card img{width:42px;height:42px}.log{max-height:200px}.field{padding:10px}.panel{padding:10px 12px}}
 details{margin:6px 0}summary{cursor:pointer;color:#c6d4e8}
 </style></head><body><div class="wrap">
