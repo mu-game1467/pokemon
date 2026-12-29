@@ -48,7 +48,7 @@ textarea{width:100%;background:#0f1726;color:#dfe9f7;border:1px solid #3a4f73;bo
 .hidden{display:none}.phase{font-size:17px;font-weight:bold;color:#ffd54f}
 .kbd{background:#0f1726;border-radius:5px;padding:0 6px;font-size:12px}
 
-.sticky-actions{position:sticky;top:8px;z-index:5;background:rgba(20,28,42,.96);padding:8px;border-radius:11px;box-shadow:0 4px 18px rgba(0,0,0,.45)}
+.sticky-actions{position:sticky;top:8px;z-index:20;background:rgba(20,28,42,.98);padding:8px;border-radius:11px;box-shadow:0 4px 18px rgba(0,0,0,.45);max-width:760px;margin:10px auto}
 .sticky-actions button{width:100%;padding:12px 16px;font-size:16px}
 .sticky-exec{position:sticky;bottom:8px;z-index:5;background:rgba(20,28,42,.96);padding:8px;border-radius:11px;box-shadow:0 4px 18px rgba(0,0,0,.45)}
 @media(max-height:900px){.card{min-height:88px;padding:7px 9px}.card img{width:42px;height:42px}.log{max-height:200px}.field{padding:10px}.panel{padding:10px 12px}}
@@ -71,20 +71,22 @@ details{margin:6px 0}summary{cursor:pointer;color:#c6d4e8}
 
 <div id="preview" class="hidden">
 <div class="phase">チームプレビュー ― 6体から3体選んでね（クリック順 = 先発→後発）</div>
+<div class="sticky-actions"><button class="primary" id="decideSel" disabled>この3体で選出を決定して、AIの選出を見る</button></div>
 <div class="grid3">
 <div class="panel"><h2 id="ownTitle">自分</h2><div class="team6" id="own6" style="grid-template-columns:repeat(2,1fr)"></div></div>
 <div class="panel"><h2>選出の考え方</h2>
 <div class="small">まずプレイヤーが選んでください。決めたら、AIの選出・理由・相手への勝ち筋と警戒すべき相手を開示するよ。自分の選出を変えてもいいし、そのまま進めてもいい（どちらを選んだかは振り返りに残る）。</div>
-<h3>プレイヤーの選出</h3><div class="sticky-actions"><button class="primary" id="decideSel" disabled>選出を決定して、AIの選出を見る</button></div><div id="kenSel" style="margin-top:8px">未選択（3体クリック）</div>
+<h3>プレイヤーの選出</h3><div id="kenSel" style="margin-top:8px">未選択（3体クリック）</div>
 <div id="mochiSel"></div></div>
 <div class="panel"><h2 id="oppTitle">相手</h2><div class="team6" id="opp6" style="grid-template-columns:repeat(2,1fr)"></div></div>
 </div></div>
 
 <div id="battle" class="hidden">
 <div class="phase" id="phaseLabel"></div>
+<div class="sticky-actions"><button class="primary" id="decideAct" disabled>この行動で決定して、AIの選択を見る</button></div>
 <div class="grid3">
 <div>
-<div class="panel"><h2>プレイヤーの行動</h2><div class="sticky-actions"><button class="primary" id="decideAct" disabled>この行動で決定して、AIの選択を見る</button></div><div id="actionArea" style="margin-top:8px"></div>
+<div class="panel"><h2>プレイヤーの行動</h2><div id="actionArea" style="margin-top:8px"></div>
 <div id="megaArea" style="margin-top:8px"></div>
 <div class="small" style="margin-top:6px">技のダメージ目安は、相手の現在の型（メガ前後・能力変化・壁など）を前提にした概算だよ。</div></div>
 <div class="panel"><h2>自分のチーム</h2><div id="ownTeam"></div></div>
@@ -861,6 +863,19 @@ function idealAction(state,side){
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 let G=null; // game state
+let pendingTeamChange=false; // 検索で一時的に候補が無くなっても、候補が戻ったら旧情報を残さず再開する
+function clearStaleInfo(){
+  // 前の選出・AIの考え・選んだ技・対戦ログ・振り返りを残さない
+  $('mochiSel').innerHTML='';$('mochiPanel').innerHTML='';
+  $('actionArea').innerHTML='';$('megaArea').innerHTML='';
+  $('field').innerHTML='';$('log').innerHTML='';
+  $('ownTeam').innerHTML='';$('oppTeam').innerHTML='';
+  $('own6').innerHTML='';$('opp6').innerHTML='';
+  $('reviewBody').innerHTML='';$('exportText').value='';
+  $('phaseLabel').textContent='';$('ownTitle').textContent='';$('oppTitle').textContent='';
+  $('kenSel').innerHTML='未選択（3体クリック）';
+  $('decideSel').disabled=true;$('decideAct').disabled=true;
+}
 function partyOptions(){
   const q=$('partySearch').value.trim();
   const sel=$('partySel');const cur=sel.value;
@@ -869,7 +884,8 @@ function partyOptions(){
     if(q&&!p.n.includes(q))return;
     const o=document.createElement('option');o.value=i;o.textContent=p.n;sel.appendChild(o);
   });
-  if([...sel.options].some(o=>o.value===cur))sel.value=cur;
+  if(!sel.options.length)sel.value='';
+  else if([...sel.options].some(o=>o.value===cur))sel.value=cur;
 }
 function initSelectors(){
   partyOptions();
@@ -879,19 +895,23 @@ function initSelectors(){
   const sep=document.createElement('option');sep.disabled=true;sep.textContent='― 保存パーティーから ―';opp.appendChild(sep);
   DATA.parties.forEach((p,i)=>{const o=document.createElement('option');o.value='p'+i;o.textContent=p.n;opp.appendChild(o)});
   $('partySearch').addEventListener('input',()=>{
-    const before=$('partySel').value;
+    const wasActive=!!G||pendingTeamChange;
     partyOptions();
-    // 検索で実質的にチームが変わったら、前の選出・対戦情報を残さない
-    if(G&&$('partySel').value!==before){
-      if($('partySel').value)startPreview();
-      else{G=null;$('preview').classList.add('hidden');$('battle').classList.add('hidden');$('review').classList.add('hidden')}
+    if(!wasActive)return;
+    const sel=$('partySel').value;
+    // 検索しても同じパーティーのままなら対戦は続ける。チームが変わる／候補が無くなった時点で旧情報を消す
+    if(sel&&G&&DATA.parties[+sel]===G.own&&!pendingTeamChange)return;
+    if(sel){pendingTeamChange=false;startPreview(false)}
+    else{
+      pendingTeamChange=true;G=null;clearStaleInfo();
+      $('preview').classList.add('hidden');$('battle').classList.add('hidden');$('review').classList.add('hidden');
     }
   });
   $('partyRandom').onclick=()=>{if(!$('partySel').options.length)return;$('partySel').selectedIndex=Math.floor(Math.random()*$('partySel').options.length);if(G)startPreview()};
   $('oppRandom').onclick=()=>{$('oppSel').selectedIndex=Math.floor(Math.random()*DATA.opponents.length);if(G)startPreview()};
   $('partySel').onchange=()=>{if(G)startPreview()};
   $('oppSel').onchange=()=>{if(G)startPreview()};
-  $('startBtn').onclick=startPreview;
+  $('startBtn').onclick=()=>{pendingTeamChange=false;startPreview()};
   $('revealOpp').onchange=()=>{if(G){renderPreview();renderBattle()}};
 }
 function currentParties(){
@@ -916,8 +936,9 @@ function monCard(spec,opts={}){
   }
   return '<img src="'+esc(sp[3])+'" alt=""> <span class="nm">'+esc(sp[0])+'</span><div class="meta">'+meta+'</div>';
 }
-function startPreview(){
+function startPreview(scroll=true){
   if(!$('partySel').value){alert('自分のパーティーを選んでね');return}
+  pendingTeamChange=false;
   const {own,opp}=currentParties();
   seedRng(Date.now()%2147483647);
   G={own,opp,kenSel:[],mochiSel:null,finalSel:null,state:null,records:[],
@@ -925,17 +946,11 @@ function startPreview(){
      replacement:false,logLines:[]};
   $('preview').classList.remove('hidden');
   $('battle').classList.add('hidden');$('review').classList.add('hidden');
-  // 前の対戦・選出の情報を残さない
-  $('mochiSel').innerHTML='';$('mochiPanel').innerHTML='';
-  $('actionArea').innerHTML='';$('megaArea').innerHTML='';
-  $('field').innerHTML='';$('log').innerHTML='';
-  $('ownTeam').innerHTML='';$('oppTeam').innerHTML='';
-  $('reviewBody').innerHTML='';$('exportText').value='';
-  $('phaseLabel').textContent='';$('decideAct').disabled=true;
+  clearStaleInfo();
   $('ownTitle').textContent='自分: '+own.n;
   $('oppTitle').textContent='相手: '+opp.n;
   renderPreview();
-  $('preview').scrollIntoView({behavior:'smooth'});
+  if(scroll)$('preview').scrollIntoView({behavior:'smooth'});
 }
 function renderPreview(){
   if(!G||G.phase!=='preview')return;
