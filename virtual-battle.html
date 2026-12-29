@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>仮想対戦トレーナー（アイコン版） | AIと一緒に選出・行動を考える</title>
-<meta name="virtual-battle-build" content="hpbar-footer-exec-opp6-logtoggle-chipcolor-aifit3-2026-12-29">
+<meta name="virtual-battle-build" content="hpbar-footer-exec-opp6-prevturn-aifit3-2026-12-29">
 <style>
 *{box-sizing:border-box} body{font-family:"Hiragino Sans","Noto Sans JP",sans-serif;background:#141c2a;color:#eef2f8;margin:0;padding:5px 7px;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
 .ttl{font-size:14px;white-space:nowrap}
@@ -55,6 +55,8 @@ table{border-collapse:collapse;font-size:12px;width:100%}td,th{padding:3px 6px;t
 .log .turn{color:#ffd54f;font-weight:bold;margin-top:6px}
 textarea{width:100%;background:#0f1726;color:#dfe9f7;border:1px solid #3a4f73;border-radius:8px;padding:7px;font-size:13px}
 .hidden{display:none}.phase{font-size:13px;font-weight:bold;color:#ffd54f;flex:none;padding:1px 0}
+.prev-turn{flex:none;font-size:12px;color:#c6d4e8;background:#1e2a3f;border-radius:7px;padding:2px 8px;margin:1px 0 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prev-turn b{color:#ffd54f}
 .kbd{background:#0f1726;border-radius:5px;padding:0 6px;font-size:12px}
 
 /* App shell: the grid scrolls internally and the decide bar sits in
@@ -163,7 +165,7 @@ body.playing details{display:none}
 }
 </style></head><body><div class="wrap">
 <div class="bar">
-<b class="ttl">仮想対戦</b><span class="build">アイコン版・相手6匹/フッタ実行版</span><button id="barToggle" type="button">設定</button>
+<b class="ttl">仮想対戦</b><span class="build">アイコン版・相手6匹/前ターン版</span><button id="barToggle" type="button">設定</button>
 <label class="setting">自分 <input type="text" id="partySearch" placeholder="絞り込み"></label>
 <select class="setting" id="partySel"></select>
 <button class="setting" id="partyRandom">ランダム</button>
@@ -192,6 +194,7 @@ body.playing details{display:none}
 
 <div id="battle" class="hidden">
 <div class="phase" id="phaseLabel"></div>
+<div class="prev-turn" id="prevTurn">前ターン: なし</div>
 <div class="sticky-actions" id="battleFooter"><button class="primary" id="decideAct" disabled>この行動で決定して、AIの選択を見る</button></div>
 <div class="grid3">
 <div class="col">
@@ -1045,7 +1048,7 @@ function clearStaleInfo(){
   $('ownTeam').innerHTML='';$('oppTeam').innerHTML='';
   $('own6').innerHTML='';$('opp6').innerHTML='';
   $('reviewBody').innerHTML='';$('exportText').value='';
-  $('phaseLabel').textContent='';$('ownTitle').textContent='';$('oppTitle').textContent='';
+  $('phaseLabel').textContent='';$('prevTurn').textContent='前ターン: なし';$('ownTitle').textContent='';$('oppTitle').textContent='';
   $('kenSel').innerHTML='未選択（3体クリック）';
   setPreviewFooter();setBattleFooter();
 }
@@ -1176,7 +1179,8 @@ function decideSelection(){
   $('useMochiSel').onclick=()=>startBattle(rec.sel,'mochi');
 }
 function startBattle(sel,who){
-  G.finalSel=sel;G.selWho=who;G.phase='battle';G.replacement=false;
+  G.finalSel=sel;G.selWho=who;G.phase='battle';G.replacement=false;G.prevTurn=null;
+  $('prevTurn').textContent='前ターン: なし';
   const oppRec=recommendSelection(G.opp,G.own);
   const {state,log}=newBattle(G.own,sel,G.opp,oppRec.sel);
   G.state=state;G.logLines=['相手の先発は'+sideMon(state,1).name+'。',...log];
@@ -1260,7 +1264,7 @@ function renderBattle(){
     +'<div class="status-box"><b>残り</b>自分 '+remain(0)+'体 ／ 相手 '+remain(1)+'体</div>'
     +'<div class="status-box"><b>自分の場</b>'+activeInfo(me)+'</div>'
     +'<div class="status-box"><b>相手の場</b>'+activeInfo(foe)+'</div></div>'
-    +'<div>ログは新しい行が下に増えるよ。場の効果と残りHPを見ながら、温存すべきポケモンと詰めの順番を考えよう。</div>';
+    +'';
 }
 function beginTurn(){
   const st=G.state;
@@ -1414,6 +1418,11 @@ function executeChosen(finalAct,who){
   }
   const oppAct=oppChoose();
   record.opp=actionLabel(st,1,oppAct);
+  const actorLabel=(side,act)=>act.kind==='switch'
+    ?sideMon(st,side).name+'→'+st.sides[side].mons[act.to].name+'に交代'
+    :sideMon(st,side).name+'の'+actionLabel(st,side,act);
+  G.prevTurn={turn:st.turn,own:actorLabel(0,finalAct),opp:actorLabel(1,oppAct)};
+  $('prevTurn').innerHTML='<b>前ターン（ターン'+st.turn+'）</b> 自分: '+esc(G.prevTurn.own)+' ／ 相手: '+esc(G.prevTurn.opp);
   G.logLines.push('― ターン'+st.turn+' ―');
   const log=executeTurn(st,finalAct,oppAct);
   G.logLines.push(...log);
