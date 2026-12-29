@@ -269,11 +269,17 @@ function makeMon(spec){
     item:spec[1],ability:spec[2],nature:spec[3],evs:[...spec[4]],moves:[...spec[5]],
     weight:sp[5]||50,megaId:spec[6]||null,mega:false,stages:[0,0,0,0,0,0,0,0],status:null,toxicTurns:0,
     sleepTurns:0,leech:false,yawn:0,sub:0,choiceLock:null,turnsOut:0,protectChain:0,
-    seen:false,revealedMoves:new Set(),itemKnown:false,abilityKnown:false,taunt:0,encore:null,lastMove:null};
+    seen:false,revealedMoves:new Set(),itemKnown:false,revealedItem:'',itemConsumed:false,abilityKnown:false,taunt:0,encore:null,lastMove:null};
   mon.stats=calcStats(mon.base,mon.evs,mon.nature);
   mon.maxhp=mon.stats[0];mon.hp=mon.maxhp;
   return mon;
 }
+function revealItem(mon,consumed=false){
+  if(mon.item)mon.revealedItem=mon.item;
+  mon.itemKnown=true;
+  if(consumed){mon.itemConsumed=true;mon.item='';}
+}
+const RESIST_BERRY={'オッカのみ':'ほのお','イトケのみ':'みず','ソクノのみ':'でんき','リンドのみ':'くさ','ヤチェのみ':'こおり','ヨプのみ':'かくとう','ビアーのみ':'どく','シュカのみ':'じめん','バコウのみ':'ひこう','ウタンのみ':'エスパー','タンガのみ':'むし','ヨロギのみ':'いわ','カシブのみ':'ゴースト','ハバンのみ':'ドラゴン','ナモのみ':'あく','リリバのみ':'はがね','ロゼルのみ':'フェアリー','ホズのみ':'ノーマル'};
 function stageMul(s){return s>=0?(2+s)/2:2/(2-s)}
 function effStat(mon,idx,state){
   let v=mon.stats[idx]*stageMul(mon.stages[idx]);
@@ -656,7 +662,7 @@ function applyStatus(st,side,mon,status,log){
   if(status==='ねむり')mon.sleepTurns=1+Math.floor(rnd()*3);
   log.push(mon.name+'は'+status+'状態になった');
   if(mon.item==='ラムのみ'||(mon.item==='カゴのみ'&&status==='ねむり')){
-    mon.status=null;log.push(mon.name+'は'+mon.item+'で回復した');mon.item='';mon.itemKnown=true;
+    mon.status=null;log.push(mon.name+'は'+mon.item+'で回復した');revealItem(mon,true);
   }
   return true;
 }
@@ -693,7 +699,7 @@ function onEnter(st,side,log,initial=false){
 function checkSitrus(mon,log){
   if(mon.hp>0&&mon.item==='オボンのみ'&&mon.hp<=mon.maxhp/2){
     const h=Math.floor(mon.maxhp/4);mon.hp=Math.min(mon.maxhp,mon.hp+h);
-    log.push(mon.name+'はオボンのみで'+h+'回復した');mon.item='';mon.itemKnown=true;
+    log.push(mon.name+'はオボンのみで'+h+'回復した');revealItem(mon,true);
   }
 }
 function doSwitch(st,side,to,log,baton=false){
@@ -724,7 +730,7 @@ function doMega(st,side,mon,log){
   const megaAbility={'メガボーマンダ':'スカイスキン','メガゲンガー':'かげふみ','メガギャラドス':'かたやぶり','メガハッサム':'テクニシャン','メガリザードンY':'ひでり','メガリザードンX':'かたいツメ','メガフシギバナ':'あついしぼう','メガカメックス':'メガランチャー','メガピクシー':'マジックミラー','メガジュペッタ':'いたずらごころ','メガクチート':'ちからもち','メガヘラクロス':'スキルリンク','メガミミロップ':'きもったま','メガライボルト':'いかく','メガサメハダー':'がんじょうあご','メガチルタリス':'フェアリースキン','メガユキノオー':'ゆきふらし','メガバンギラス':'すなおこし','メガガブリアス':'すながくれ','メガルカリオ':'てきおうりょく','メガメタグロス':'かたいツメ','メガフーディン':'トレース','メガスピアー':'てきおうりょく','メガピジョット':'ノーガード','メガオニゴーリ':'フリーズスキン','メガヤミラミ':'マジックミラー','メガアブソル':'マジックミラー','メガエルレイド':'せいしんりょく','メガタブンネ':'いやしのこころ','メガラグラージ':'すいすい','メガジュカイン':'ひらいしん','メガバシャーモ':'かそく','メガサーナイト':'フェアリースキン','メガデンリュウ':'かたやぶり','メガヘルガー':'サンパワー','メガカイロス':'スカイスキン','メガプテラ':'かたいツメ','メガミュウツーX':'ふくつのこころ','メガミュウツーY':'ふみん','メガラティアス':'ふゆう','メガラティオス':'ふゆう','メガレックウザ':'デルタストリーム','メガディアンシー':'マジックミラー','メガボルケニオン':'ちょすい'};
   if(sp[4])mon.ability=sp[4];
   else if(megaAbility[mon.name])mon.ability=megaAbility[mon.name];
-  log.push(mon.name+'にメガシンカした');
+  revealItem(mon);log.push(mon.name+'にメガシンカした');
   if(mon.ability==='いかく'){const foe=sideMon(st,1-side);
     if(foe.hp>0&&foe.ability!=='クリアボディ'){foe.stages[1]=Math.max(-6,foe.stages[1]-1);log.push('いかくで'+foe.name+'のこうげきが下がった')}}
   const wset={'ひでり':'はれ','あめふらし':'あめ','すなおこし':'すな','ゆきふらし':'ゆき'};
@@ -766,22 +772,29 @@ function executeMove(st,side,act,foeAct,log,det=false){
     if(foe.sub>0){const d=Math.min(foe.sub,dmg);foe.sub-=d;log.push(foe.name+'のみがわりが'+d+'ダメージを受けた');if(foe.sub<=0)log.push('みがわりが消えた');dmg=0}
     if(dmg>0){
       const wasFull=foe.hp>=foe.maxhp;
+      const mt2=moveType(mon,mv),eff2=typeEff(mt2,foe.types);
+      if(RESIST_BERRY[foe.item]===mt2&&(eff2>1||mt2==='ノーマル')){
+        dmg=Math.max(1,Math.floor(dmg/2));
+        log.push(foe.name+'は'+foe.item+'でダメージを半減した');revealItem(foe,true);}
       foe.hp-=dmg;
+      if(foe.hp>0&&foe.item==='じゃくてんほけん'&&eff2>1){
+        foe.stages[1]=Math.min(6,foe.stages[1]+2);foe.stages[3]=Math.min(6,foe.stages[3]+2);
+        log.push(foe.name+'はじゃくてんほけんでこうげきととくこうが上がった');revealItem(foe,true);}
       log.push(foe.name+'に'+dmg+'ダメージ（残り'+Math.max(0,foe.hp)+'）');
       if(foe.hp<=0&&(foe.item==='きあいのタスキ'&&wasFull||foe.ability==='がんじょう'&&wasFull)){
         foe.hp=1;log.push(foe.name+'は'+(foe.item==='きあいのタスキ'?'きあいのタスキ':'がんじょう')+'で耐えた');
-        if(foe.item==='きあいのタスキ'){foe.item='';foe.itemKnown=true}
+        if(foe.item==='きあいのタスキ')revealItem(foe,true)
       }
-      if(foe.item==='ふうせん'){foe.item='';foe.itemKnown=true;log.push(foe.name+'のふうせんが割れた')}
+      if(foe.item==='ふうせん'){log.push(foe.name+'のふうせんが割れた');revealItem(foe,true)}
       if(foe.item==='ゴツゴツメット'&&mv.cat==='物理'&&mon.ability!=='マジックガード'){
-        mon.hp-=Math.floor(mon.maxhp/6);log.push(mon.name+'はゴツゴツメットでダメージを受けた')}
+        revealItem(foe);mon.hp-=Math.floor(mon.maxhp/6);log.push(mon.name+'はゴツゴツメットでダメージを受けた')}
       if(act.move==='はたきおとす'&&foe.item&&!foe.megaId){
-        log.push(foe.name+'の'+foe.item+'をはたき落とした');foe.item='';foe.itemKnown=true}
+        log.push(foe.name+'の'+foe.item+'をはたき落とした');revealItem(foe,true)}
       if(DRAIN[act.move])heal(mon,dmg*DRAIN[act.move],log,'吸収で');
       if(RECOIL[act.move]&&mon.ability!=='マジックガード'){
         const r=Math.floor(dmg*RECOIL[act.move]);mon.hp-=r;log.push(mon.name+'は反動で'+r+'ダメージ')}
       if(mon.item==='いのちのたま'&&mon.ability!=='マジックガード'){
-        mon.hp-=Math.floor(mon.maxhp/10);log.push(mon.name+'はいのちのたまでダメージを受けた')}
+        revealItem(mon);mon.hp-=Math.floor(mon.maxhp/10);log.push(mon.name+'はいのちのたまでダメージを受けた')}
       // 追加効果
       if(mv.sec&&foe.hp>0&&(det?false:rnd()*100<mv.secp)){
         if(mv.sec==='ひるみ')foe._flinch=true;
@@ -878,7 +891,12 @@ function endOfTurn(st,log){
     if(mon.leech&&mon.hp>0){const foe=sideMon(st,1-side);
       const d=Math.floor(mon.maxhp/8);mon.hp-=d;log.push(mon.name+'はやどりぎで'+d+'吸われた');
       if(foe.hp>0)heal(foe,d,log,'やどりぎで')}
-    if(mon.item==='たべのこし')heal(mon,mon.maxhp/16,log,'たべのこしで');
+    if(mon.item==='たべのこし'&&mon.hp<mon.maxhp){revealItem(mon);heal(mon,mon.maxhp/16,log,'たべのこしで')}
+    if(mon.item==='くろいヘドロ'){revealItem(mon);
+      if(mon.types.includes('どく'))heal(mon,mon.maxhp/16,log,'くろいヘドロで');
+      else if(mon.ability!=='マジックガード'){mon.hp-=Math.floor(mon.maxhp/8);log.push(mon.name+'はくろいヘドロでダメージを受けた')}}
+    if(mon.item==='かえんだま'&&!mon.status){revealItem(mon);applyStatus(st,side,mon,'やけど',log)}
+    if(mon.item==='どくどくだま'&&!mon.status){revealItem(mon);applyStatus(st,side,mon,'もうどく',log)}
     if(st.terrain==='グラス'&&grounded(mon))heal(mon,mon.maxhp/16,log,'グラスフィールドで');
     if(mon.yawn){mon.yawn--;if(mon.yawn===0)applyStatus(st,side,mon,'ねむり',log)}
     if(mon.ability==='かそく'&&mon.hp>0){mon.stages[5]=Math.min(6,mon.stages[5]+1);log.push(mon.name+'のかそくですばやさが上がった')}
@@ -1004,7 +1022,8 @@ function monTip(m,side,reveal){
   if(side===1&&!reveal){
     const known=[...m.revealedMoves];
     t+='\n判明した技: '+(known.length?known.join('・'):'なし');
-    if(m.itemKnown&&m.item)t+='\n持ち物: '+m.item;
+    if(m.revealedItem)t+='\n判明した持ち物: '+m.revealedItem+(m.itemConsumed?'（消費済み）':'');
+    else t+='\n持ち物: 未判明';
   }else{
     t+='\n'+(m.item||'持ち物なし')+' / '+m.ability+' / '+m.nature;
     t+='\n技: '+m.moves.join('・');
@@ -1080,7 +1099,7 @@ function initSelectors(){
     if(sel){pendingTeamChange=false;startPreview(false)}
     else{
       pendingTeamChange=true;G=null;clearStaleInfo();
-      $('preview').classList.add('hidden');$('battle').classList.add('hidden');$('review').classList.add('hidden');document.body.classList.remove('playing','show-settings');
+      $('preview').classList.add('hidden');$('battle').classList.add('hidden');$('review').classList.add('hidden');document.body.classList.remove('playing');
     }
   });
   $('partyRandom').onclick=()=>{if(!$('partySel').options.length)return;$('partySel').selectedIndex=Math.floor(Math.random()*$('partySel').options.length);if(G)startPreview()};
@@ -1109,7 +1128,9 @@ function startPreview(scroll=true){
   G={own,opp,kenSel:[],mochiSel:null,finalSel:null,state:null,records:[],
      phase:'preview',kenAct:null,mochiRanked:null,ideal:null,oppAct:null,
      replacement:false,logLines:[]};
-  document.body.classList.add('playing');document.body.classList.remove('show-settings');
+  const settingsOpen=document.body.classList.contains('show-settings');
+  document.body.classList.add('playing');
+  if(!settingsOpen)document.body.classList.remove('show-settings');
   $('preview').classList.remove('hidden');
   $('battle').classList.add('hidden');$('review').classList.add('hidden');
   clearStaleInfo();
@@ -1217,7 +1238,9 @@ function teamChips(side,reveal){
       return '<div class="chip'+(i===s.active?' active':'')+(m.hp<=0?' faint':'')+'" tabindex="0"'
         +tipAttr(monTip(m,side,reveal))+'>'
         +'<img src="'+esc(m.icon)+'" alt="'+esc(m.name)+'">'
-        +Math.max(0,m.hp)+'/'+m.maxhp+'</div>';
+        +Math.max(0,m.hp)+'/'+m.maxhp
+        +(m.revealedItem?'<div class="small">'+esc(m.revealedItem)+(m.itemConsumed?'（済）':'')+'</div>':'')
+        +'</div>';
     }).join('')+'</div>';
   }
   return '<div class="chips">'+s.mons.map((m,i)=>{
