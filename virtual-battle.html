@@ -198,6 +198,8 @@ function damage(state,atkSide,atk,dfn,mv,roll=0.925){
   if(mv.name==='ウェザーボール'&&state.weather)
     mt={'はれ':'ほのお','あめ':'みず','すな':'いわ','ゆき':'こおり'}[state.weather]||mt;
   let eff=typeEff(mt,dfn.types);
+  if(atk.ability==='きもったま'&&(mt==='ノーマル'||mt==='かくとう')&&dfn.types.includes('ゴースト'))
+    eff=typeEff(mt,dfn.types.filter(x=>x!=='ゴースト'));
   if(mv.name==='フリーズドライ'&&dfn.types.includes('みず'))eff*=4;
   if(eff===0||abilityBlocks(atk,dfn,mv,mt))return 0;
   if(mt==='じめん'&&dfn.item==='ふうせん')return 0;
@@ -244,6 +246,7 @@ function damage(state,atkSide,atk,dfn,mv,roll=0.925){
   if(dfn.ability==='すいほう'&&mt==='ほのお')dmg*=0.5;
   if(dfn.ability==='かんそうはだ'&&mt==='ほのお')dmg*=1.25;
   if(dfn.ability==='フィルター'||dfn.ability==='ハードロック'){if(eff>1)dmg*=0.75}
+  if(atk.ability==='おやこあい')dmg*=1.25; // 2発目25%の近似
   return Math.max(1,Math.floor(dmg*roll));
 }
 function expectedFrac(state,side,atk,dfn,mv){
@@ -321,7 +324,11 @@ function scoreActions(state,side){
     }else{
       const mv=moveData(act.move);
       const pri=priorityOf(state,side,mon,mv);
-      const frac=expectedFrac(state,side,mon,foe,mv);
+      let frac=expectedFrac(state,side,mon,foe,mv);
+      // メガシンカで特性が変わる場合の代表例: きもったま喪失で
+      // ノーマル・かくとう技がゴーストに当たらなくなる
+      if(act.mega&&mon.ability==='きもったま'&&foe.types.includes('ゴースト')
+         &&(mv.type==='ノーマル'||mv.type==='かくとう'))frac=0;
       const foeHpFrac=foe.hp/foe.maxhp;
       if(mv.cat!=='変化'){
         score+=frac*1.6;
@@ -333,6 +340,32 @@ function scoreActions(state,side){
         if(DRAIN[act.move]&&mon.hp<mon.maxhp){score+=0.12;reasons.push('吸収で回復できる')}
         if(PIVOT.has(act.move)){score+=0.18;reasons.push('攻撃しながら交代できる')}
         if(act.move==='はたきおとす'&&foe.item){score+=0.15;reasons.push('相手の持ち物を落とせる')}
+        if(foe.ability==='じきゅうりょく'){
+          // ken指摘: ブリジュラス対面では、メガガルーラのねこだましは
+          // おやこあいの2回攻撃でじきゅうりょくが2段階上がるのを嫌がる場面がある。
+          // 一方、裏のポケモンで倒せるなら、削ってがんじょうを潰す択もある。
+          const hits=(mon.ability==='おやこあい'||(act.mega&&mon.name==='ガルーラ'))?2:1;
+          score-=0.09*hits;
+          reasons.push('じきゅうりょくでぼうぎょが'+hits+'段階上がる');
+          if(act.move==='ねこだまし'){
+            const afterHp=foeHpFrac-frac;
+            const finisher=s.mons.find((m,i)=>i!==s.active&&m.hp>0
+              &&bestDamage(state,side,m,foe).frac>=afterHp);
+            if(finisher){
+              score+=0.3;
+              reasons.push('削っておけば裏の'+finisher.name+'で倒せる圏内に入り、がんじょうも潰せる');
+            }
+          }
+        }
+        if(act.move==='ねこだまし'&&foe.types.includes('ゴースト')){
+          // ken指摘: ガルーラはメガシンカせず、きもったまでねこだましを
+          // ゴーストに当てる択がある (メガ後はおやこあいで当たらなくなる)
+          if(mon.ability==='きもったま'&&!act.mega){
+            score+=0.22;reasons.push('きもったまでゴーストにもねこだましが当たる。メガシンカしない方が良い場面');
+          }else if(act.mega&&mon.ability==='きもったま'){
+            score-=0.4;reasons.push('メガシンカするときもったまを失い、ねこだましがゴーストに当たらない');
+          }
+        }
         if(act.move==='ふいうち'){
           if(foeKOsMe||foeBest.frac>0.3){score+=frac>=foeHpFrac?0.35:0.12;reasons.push('相手が攻撃してくる場面で先制できる')}
           else{score-=0.25;reasons.push('相手が攻撃しないと不発')}
@@ -611,6 +644,10 @@ function executeMove(st,side,act,foeAct,log,det=false){
         else applyStatus(st,1-side,foe,mv.sec,log);
       }
       if(act.move==='ねこだまし'&&foe.hp>0)foe._flinch=true;
+      if(foe.ability==='じきゅうりょく'&&foe.hp>0){
+        const n=mon.ability==='おやこあい'?2:1;
+        foe.stages[2]=Math.min(6,foe.stages[2]+n);
+        log.push(foe.name+'のじきゅうりょくでぼうぎょが'+n+'段階上がった')}
       if(FOE_DROP[act.move]&&foe.hp>0)for(const [i,d] of Object.entries(FOE_DROP[act.move])){
         foe.stages[i]=Math.max(-6,foe.stages[i]+d);log.push(foe.name+'の'+STAT_NM[i]+'が下がった')}
       checkSitrus(foe,log);
