@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>仮想対戦トレーナー（アイコン版） | AIと一緒に選出・行動を考える</title>
-<meta name="virtual-battle-build" content="hpbar-footer-exec-opp6-prevturn-aifit3-2026-12-29">
+<meta name="virtual-battle-build" content="hpbar-footer-exec-opp6-prevturn-aifit3-encorefix-2026-12-29">
 <style>
 *{box-sizing:border-box} body{font-family:"Hiragino Sans","Noto Sans JP",sans-serif;background:#141c2a;color:#eef2f8;margin:0;padding:5px 7px;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
 .ttl{font-size:14px;white-space:nowrap}
@@ -571,7 +571,7 @@ function scoreActions(state,side){
         else if(act.move==='おいかぜ'){score+=s.tailwind>0?-0.4:0.4;reasons.push('おいかぜで素早さ支援')}
         else if(WEATHER_MOVE[act.move]||TERRAIN_MOVE[act.move]){score+=0.3;reasons.push('場の状態を作る')}
         else if(act.move==='ちょうはつ'){score+=0.3;reasons.push('相手の変化技を封じる')}
-        else if(act.move==='アンコール'){score+=0.28;reasons.push('相手の直前の技を固定する')}
+        else if(act.move==='アンコール'){if(foe.lastMove){score+=0.28;reasons.push('相手の直前の技を固定する')}else{score-=0.5;reasons.push('相手は交代してからまだ技を使っていないのでアンコールは失敗する')}}
         else if(act.move==='みがわり'){score+=mon.hp>mon.maxhp*0.5?0.3:0.0;reasons.push('みがわりで状態異常・一撃を防ぐ')}
         else if(act.move==='きりばらい'||act.move==='こうそくスピン'){score+=(s.rocks||s.spikes||s.tspikes||s.web)?0.45:-0.1;reasons.push('設置を除去する')}
         else if(act.move==='ほえる'||act.move==='ふきとばし'){score+=foe.stages.some((v,i)=>i>0&&v>0)?0.45:0.15;reasons.push('相手を流して積みを消す')}
@@ -692,7 +692,7 @@ function onEnter(st,side,log,initial=false){
   const s=st.sides[side],mon=s.mons[s.active],foe=sideMon(st,1-side);
   mon.seen=true;
   if(mon.item==='ふうせん'){revealItem(mon);log.push(mon.name+'はふうせんで浮いている')}
-  mon.turnsOut=0;mon.choiceLock=null;mon.protectChain=0;mon.taunt=0;mon.encore=null;mon.destinyBond=false;
+  mon.turnsOut=0;mon.choiceLock=null;mon.protectChain=0;mon.taunt=0;mon.encore=null;mon.destinyBond=false;mon.lastMove=null;
   if(!initial){
     if(s.rocks&&mon.ability!=='マジックガード'){
       const d=Math.floor(mon.maxhp*0.125*typeEff('いわ',mon.types));
@@ -909,7 +909,7 @@ function executeMove(st,side,act,foeAct,log,det=false){
   if(WEATHER_MOVE[name]){st.weather=WEATHER_MOVE[name];st.weatherTurns=5;log.push('天候が'+st.weather+'になった');return}
   if(TERRAIN_MOVE[name]){st.terrain=TERRAIN_MOVE[name];st.terrainTurns=5;log.push(st.terrain+'フィールドになった');return}
   if(name==='ちょうはつ'){foe.taunt=3;log.push(foe.name+'はちょうはつされた');return}
-  if(name==='アンコール'){if(foe.lastMove){foe.encore=foe.lastMove;log.push(foe.name+'はアンコールされた')}return}
+  if(name==='アンコール'){if(foe.lastMove){foe.encore=foe.lastMove;log.push(foe.name+'はアンコールされた')}else log.push('アンコールは失敗した（相手は交代してからまだ技を使っていない）');return}
   if(name==='みがわり'){const cost=Math.floor(mon.maxhp/4);
     if(mon.hp>cost){mon.hp-=cost;mon.sub=cost;log.push(mon.name+'はみがわりを作った')}return}
   if(name==='きりばらい'){s.rocks=false;s.spikes=0;s.tspikes=0;s.web=false;fs.rocks=false;fs.spikes=0;fs.tspikes=0;fs.web=false;log.push('設置を除去した');return}
